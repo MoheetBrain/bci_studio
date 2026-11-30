@@ -1,65 +1,93 @@
-Checks on feature/neuroverse-world — 2026-11-25T20:25:34Z
+Checks on feature/neuroverse-embodied — 2026-11-26T12:42:32Z (with the game controller)
 Node v24.22.0 · macOS 27.0.1 · Apple M5 Ultra
 
 == npm run typecheck
 > bci-studio@0.5.0 typecheck
 > tsc -b --noEmit
 
-
 == npm test
-ℹ tests 150
+ℹ tests 167
 ℹ suites 0
-ℹ pass 150
+ℹ pass 167
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 12497.314166
+ℹ duration_ms 13139.0945
 
 == npm test (the world's own files)
-✔ flight: the same key presses fly the same path at 30, 60 and 120 frames per second (1.339459ms)
-✔ flight: speed settles on the chosen level, releasing the keys stops without drift, the brake stops sooner and allows a slow creep (0.366084ms)
-✔ look: yaw and pitch only, pitch limited, forward follows the view, and lookAt inverts lookDir (0.272625ms)
-✔ focus: the orbit pose is outside the object on the side the rig came from, looks at its centre, and keeps its pivot while orbiting (0.61975ms)
-✔ picking: nearest body along the ray; a body the rig is inside is not picked; thin links are picked only near the ray (0.243375ms)
-✔ bindings: keys are matched by position, either Shift brakes, arrows always move, a key with no code falls back to its character, and a rebind swaps (0.215375ms)
-✔ aiming: a body the ray hits wins over a thin connection passing in front of it — unless the body is small and far behind (0.126625ms)
-✔ layout: only the target cell is large at the probe; every unit sits at its model’s own distance from its own tip (0.90275ms)
-✔ replay: the same causes give the same run, bit for bit; nothing about a run depends on how often it was asked for (8.42375ms)
-✔ intervention: moving B 8 ms earlier is ONE declared change, and it is what makes the target fire (4.005875ms)
-✔ same seed: baseline and changed run share the probe’s noise sample by sample — the difference between them is spikes only (4.374125ms)
-✔ membrane potential and probe voltage are different quantities: millivolts inside one cell, microvolts outside all of them (2.843167ms)
-✔ why: the explanation adds up — one-input runs superpose exactly while the target has not fired (33.581791ms)
-✔ history: undo returns to the earlier run (same fingerprint); back-to-baseline and reset restore everything (13.924375ms)
-✔ decoder routing: the cursor moves by the active decoder’s own base + terms, bin after bin — for both recovery routes (175.838291ms)
-✔ LIF: a cell at rest stays at rest, and a displaced one decays exponentially with τ = C/g_L (4.207958ms)
-✔ LIF: constant positive and negative currents follow V∞ + (V0 − V∞)·e^(−t/τ) and settle at E_L + I/g_L (5.715541ms)
-✔ LIF: threshold time under a constant current matches τ·ln((V∞ − E_L)/(V∞ − V_th)); a sub-threshold asymptote never fires (8.926333ms)
-✔ LIF: reset and refractory period — V sits at V_reset for exactly t_ref, and the firing period is t_ref + charging time (3.636583ms)
-✔ LIF: one connection — nothing before the delay, then exactly the closed-form potential, with the sign of the weight (5.759292ms)
-✔ LIF: the result does not depend on the order in which cells, connections or simultaneous commands are listed (7.332792ms)
-✔ LIF: halving the timestep moves a synaptically driven spike by less than one old step, and the error keeps shrinking (32.094459ms)
-✔ LIF: restoring a checkpoint and replaying the command log reproduces the run bit for bit; a counterfactual shares its past (6.816166ms)
-✔ scientific clock: 30, 60 and 120 frames per second reach the same model state; pausing stops the model, not the frames (1.287583ms)
-✔ commands are validated against the circuit and clamped to the stated bounds (0.299375ms)
-✔ Time workshop: one input is not enough, two close together are, and the window is what the model says it is (2047.223875ms)
-✔ recording model: spike size follows the stated 1/distance rule from the contact position; noise is a pure function of the sample (3.694208ms)
-✔ Instrument-flight field: one driver, a wave that stops when the driver is silenced, and an exact rewind (165.928542ms)
-✔ live field run: camera-free by construction; rewind replays the same spikes; a command while replaying starts a child run; export → import matches (10.869333ms)
-✔ manifest: revisions are the ones the models and their exported runs carry (4.244042ms)
-✔ manifest: every entry says what it assumes, what it leaves out, where it comes from and how far it was read; nothing claims expert review (0.561625ms)
-✔ detector stand-in: probabilities behave, and its noise level and threshold are those of the full chain to within 10 % (178.92875ms)
-✔ surrogate vs full chain (criteria fixed beforehand): counts per contact within ±30 %, linear held-out R² within ±0.12 (861.334541ms)
-✔ the population generator is a pure function of (stream, bin); intent codes round-trip (0.77475ms)
-✔ the cursor is moved by the decoder and by nothing else (553.124834ms)
-✔ calibration: fitting, held-out and evaluation data come from three different seeds; a stopped calibration changes nothing (67.587583ms)
-✔ three ways to break the loop, and two ways back that the model supports (483.818834ms)
-✔ a pilot run exports and replays exactly, calibrations and faults included (392.506ms)
-ℹ tests 38
-ℹ pass 38
+✔ camera: it sits behind and above the craft looking the same way; a cell body in the way pulls it in, never through; easing does not depend on the frame ra
+✔ pointing: the body and every branch of a neuron resolve to that neuron, from any side, with the part named; what is in front wins (7.420959ms)
+✔ a contact observes: moving P1 gives exactly the declared function of its new position; P2 and every spike time stay the same; the noise is the same noise 
+✔ where a contact can be: always a finite place inside the block; zero distance to a cell is finite; nothing of the craft or camera is part of the experimen
+✔ history: placing or moving a contact is one step; undo takes it back and redo does it again; the baseline holds causes, both positions and the seed (13.30
+✔ saving: an experiment comes back the same after a reload; the previous format is read; rubbish gives the defaults (8.631ms)
+✔ the reconstructed neuron: its file says where it comes from, under which licence and what it is not; it is one tree; every branch of it points back to it 
+✔ flight: the same key presses fly the same path at 30, 60 and 120 frames per second (1.435416ms)
+✔ flight: speed settles on the chosen level, releasing the keys stops without drift, the brake stops sooner and allows a slow creep (0.465792ms)
+✔ look: yaw and pitch only, pitch limited, forward follows the view, and lookAt inverts lookDir (0.230542ms)
+✔ focus: the orbit pose is outside the object on the side the rig came from, looks at its centre, and keeps its pivot while orbiting (0.510167ms)
+✔ picking: nearest body along the ray; a body the rig is inside is not picked; thin links are picked only near the ray (0.216583ms)
+✔ bindings: keys are matched by position, either Shift brakes, arrows always move, a key with no code falls back to its character, and a rebind swaps (0.230
+✔ aiming: a body the ray hits wins over a thin connection passing in front of it — unless the body is small and far behind (0.114458ms)
+✔ a stick: nothing at rest or inside the dead zone, no step at its edge, exactly 1 at the full throw, never more (1.090625ms)
+✔ directions as the player means them: stick up is forward, and looks up; inverting flips the look only (0.340792ms)
+✔ turning: a small deflection turns more slowly than in proportion, the full throw is the full rate (0.138ms)
+✔ triggers and buttons: up minus down; a button is down past half-way in either form the browser may use (0.225583ms)
+✔ at rest, missing or unplugged: nothing is asked (0.106583ms)
+✔ presses and releases are edges: held is neither (0.123792ms)
+✔ one button, two meanings: a tap acts on release, a hold acts once while held and is then not a tap (0.112042ms)
+✔ which controller: the one in use stays; another takes over by a button, and only while the first is at rest (0.143208ms)
+✔ Decoder Pilot: the stick is a direction at one of two speeds, and the task codes it as one of its eight directions (1.348083ms)
+✔ what the buttons are called: by maker, with a name for everything the help lists (0.669583ms)
+✔ layout: only the target cell is large at the probe; every unit sits at its model’s own distance from its own tip (0.910375ms)
+✔ replay: the same causes give the same run, bit for bit; nothing about a run depends on how often it was asked for (9.199875ms)
+✔ intervention: moving B 8 ms earlier is ONE declared change, and it is what makes the target fire (4.161042ms)
+✔ same seed: baseline and changed run share the probe’s noise sample by sample — the difference between them is spikes only (4.396959ms)
+✔ membrane potential and probe voltage are different quantities: millivolts inside one cell, microvolts outside all of them (3.350959ms)
+✔ why: the explanation adds up — one-input runs superpose exactly while the target has not fired (34.671583ms)
+✔ history: undo returns to the earlier run (same fingerprint); back-to-baseline and reset restore everything (15.417917ms)
+✔ decoder routing: the cursor moves by the active decoder’s own base + terms, bin after bin — for both recovery routes (184.835625ms)
+✔ LIF: a cell at rest stays at rest, and a displaced one decays exponentially with τ = C/g_L (4.053417ms)
+✔ LIF: constant positive and negative currents follow V∞ + (V0 − V∞)·e^(−t/τ) and settle at E_L + I/g_L (6.0085ms)
+✔ LIF: threshold time under a constant current matches τ·ln((V∞ − E_L)/(V∞ − V_th)); a sub-threshold asymptote never fires (9.7775ms)
+✔ LIF: reset and refractory period — V sits at V_reset for exactly t_ref, and the firing period is t_ref + charging time (3.490209ms)
+✔ LIF: one connection — nothing before the delay, then exactly the closed-form potential, with the sign of the weight (6.970667ms)
+✔ LIF: the result does not depend on the order in which cells, connections or simultaneous commands are listed (6.648417ms)
+✔ LIF: halving the timestep moves a synaptically driven spike by less than one old step, and the error keeps shrinking (32.234333ms)
+✔ LIF: restoring a checkpoint and replaying the command log reproduces the run bit for bit; a counterfactual shares its past (5.74825ms)
+✔ scientific clock: 30, 60 and 120 frames per second reach the same model state; pausing stops the model, not the frames (1.341ms)
+✔ commands are validated against the circuit and clamped to the stated bounds (0.332375ms)
+✔ Time workshop: one input is not enough, two close together are, and the window is what the model says it is (2124.61825ms)
+✔ recording model: spike size follows the stated 1/distance rule from the contact position; noise is a pure function of the sample (3.581625ms)
+✔ Instrument-flight field: one driver, a wave that stops when the driver is silenced, and an exact rewind (168.559042ms)
+✔ live field run: camera-free by construction; rewind replays the same spikes; a command while replaying starts a child run; export → import matches (11.8
+✔ manifest: revisions are the ones the models and their exported runs carry (5.296542ms)
+✔ manifest: every entry says what it assumes, what it leaves out, where it comes from and how far it was read; nothing claims expert review (0.723583ms)
+✔ detector stand-in: probabilities behave, and its noise level and threshold are those of the full chain to within 10 % (195.404333ms)
+✔ surrogate vs full chain (criteria fixed beforehand): counts per contact within ±30 %, linear held-out R² within ±0.12 (868.369833ms)
+✔ the population generator is a pure function of (stream, bin); intent codes round-trip (0.9285ms)
+✔ the cursor is moved by the decoder and by nothing else (569.36425ms)
+✔ calibration: fitting, held-out and evaluation data come from three different seeds; a stopped calibration changes nothing (69.614583ms)
+✔ three ways to break the loop, and two ways back that the model supports (495.629959ms)
+✔ a pilot run exports and replays exactly, calibrations and faults included (409.632792ms)
+ℹ tests 55
+ℹ pass 55
 ℹ fail 0
 
 == npm run check:rtl
+✓ check:model
+  DEMO model vs RTL trace: 3200/3200 samples agree on all 9 fields; demo events=66, rtl events=66
+  PASS
+✓ check:v03
+  FEATURE internals: 4000/4000 samples agree on y, ysat, acc, cnt, done
+  FEATURE records: rtl=120 demo=120 all match (ch, ts, energy, sat)
+  RAW records: 4000 vs 4000 samples exact (value, channel, index)
+✓ check:v04
+  rtl_trace_v04.json: trained model · 3 frames
+    quantiser (L, x): 24/24 features agree
+    MLP (h, logits, class, margin): 3/3 inferences agree
+    CRC-32 of the 46 words: rtl 0xba6bf18d browser 0xba6bf18d match
     engine latency = 18 cycles for every completed inference: yes
     predictions matching an inference (frame, ts, class, margin): 3/3
   rtl_trace_v04_real.json: trained model · 32 frames
@@ -70,10 +98,15 @@ Node v24.22.0 · macOS 27.0.1 · Apple M5 Ultra
     predictions matching an inference (frame, ts, class, margin): 32/32
 
 == npm run build
-✓ built in 2.44s
+✓ built in 2.63s
 
 == browser suites (production build, headless Chrome)
-   17 of 17 steps passed.
-   27/27 steps passed
-   29 of 29 steps passed. Report: docs/evidence/neuroverse/e2e-report.txt
-   world: 19 of 19 steps passed.
+   world: 32 of 32 steps passed. Report: docs/evidence/world/e2e-report.txt
+   prototypes: 29 of 29 steps passed. Report: docs/evidence/neuroverse/e2e-report.txt
+   classic studio: 27/27 steps passed            (run on 058cad6, before the game controller; not re-run)
+   experiment: 17 of 17 steps passed.            (run on 058cad6, before the game controller; not re-run)
+
+Note: the world suite and the prototype suite (which shares the controller and the renderer with the world) were
+run on this code. The classic-studio and experiment suites were not re-run for the game controller: that work
+changed files under src/world/, tests/ and docs/ only, none of which those two scenes load.
+The game controller in the world suite is simulated; no physical controller was connected.
