@@ -25,10 +25,11 @@ npm run preview      # http://127.0.0.1:5181  (also serves the search service)
 ## Test it
 
 ```sh
-npm run check        # typecheck + 150 unit tests + the three model-versus-RTL checks
+npm run check        # typecheck + 178 unit tests + the three model-versus-RTL checks
 npm run test:e2e     # production build, then the 27-step walkthrough in headless Chrome (also captures the screens)
 npm run test:e2e:experiment   # production build, then the 17-step acceptance test of the BCI experiment
-npm run test:e2e:world        # production build, then the 32-step test of the world (#/world)
+npm run test:e2e:mission      # production build, then the 22-step test of Mission 01 (#/world), played with a simulated controller
+npm run test:e2e:world        # production build, then the 32-step test of the free exploration (#/world/free)
 npm run test:e2e:neuroverse   # production build, then the 29-step test of the three prototype toys (#/world/dev)
 node tests/e2e/perf.mjs      # opens a visible Chrome window for ~40 s; writes docs/evidence/performance.txt
 node tests/e2e/capture-looks.mjs && node tests/e2e/compare.mjs   # same-camera look captures + before/after sheets (dev server running)
@@ -38,9 +39,31 @@ npm run check:sources        # verifies every cited DOI against Crossref (needs 
 
 The browser tests drive the Chrome already installed on the machine (`playwright-core`, no browser download).
 
-## The world
+## Mission 01 — Restore movement
 
-`http://127.0.0.1:5180/#/world` — or “Enter the neural world →” on the brain, or “World” in the dock.
+`http://127.0.0.1:5180/#/world` — or “World” in the dock. (`docs/MISSION01.md` is its record.)
+
+You are the operator of a virtual neuroprobe (the pearl craft) in a research bay. A virtual arm on the table is driven
+by a decoder that reads a **simulated** motor cortex, and it does not work: 3 of 8 targets. Fly to the brain, go in at
+the left precentral gyrus, and find out why:
+
+- make a model cell fire by moving one input’s spike in time; record it with two contacts you place yourself;
+- fly through the **model boundary** to the electrode array — a different model, and the game says so;
+- move the array, follow a spike through the electronics (and see which stages the running task does not compute),
+  set the detection threshold, choose and calibrate a decoder;
+- run the **reach test** — the same 8 targets and the same noise as the baseline — until it gives 7 of 8;
+- go back to the bay and take the arm yourself: your stick is the intention, the decoder moves the arm;
+- then the fault drills: lost contacts, tuning drift, more noise.
+
+A step is done when a model says so, there is more than one way to pass, and every result is recomputed whenever you
+ask. A game controller works throughout: sticks fly, the centre mark aims, A selects and then uses, the d-pad changes
+the selected thing’s value. Everything is simulated: no signal comes from a person and nothing here is a clinical claim.
+Whether it is enjoyable has not been tested on anyone.
+
+## The world (free exploration)
+
+`http://127.0.0.1:5180/#/world/free` — the build the mission grew from, with every instrument panel on screen and its
+own saved record.
 
 It opens on the whole brain (one volunteer’s MRI-derived surface, the atlas’s own labels). Enter the left precentral
 gyrus and you are flying a small research craft through a block of **illustrative** cortex:
@@ -120,7 +143,8 @@ public/atlas/   atlas + specimen assets + licence                            doc
 ## Read next
 
 - `docs/HANDOVER.md` — what was built, what was reused, test results, limitations, next task.
-- `docs/EMBODIED.md` — the current world: the craft you fly, pointing at whole neurons, the reconstructed H01 neuron (CC BY 4.0), the two recording contacts you place and move; what was checked and what is untested.
+- `docs/MISSION01.md` — **Mission 01 (the current state)**: what the mission is, what decides its results, the measured consequences of every choice, what was read, what was checked and what was not; `docs/evidence/mission/` holds its test report and screens.
+- `docs/EMBODIED.md` — the free exploration the mission runs on: the craft you fly, pointing at whole neurons, the reconstructed H01 neuron (CC BY 4.0), the two recording contacts you place and move; what was checked and what is untested.
 - `docs/WORLD.md` — the integrated world at `#/world`: what was built, the design decision, what was checked and measured, what is untested; `docs/evidence/world/` holds the test report, performance sample, screenshots and the recorded walkthrough.
 - `docs/NEUROVERSE.md` — the three prototype toys the world was built from: what was built, the models and their limits, what the checks found, what is still untested; `docs/NEUROVERSE_PLAYTEST.md` is the sheet for playing them; `docs/evidence/neuroverse/` holds the test report, performance sample, screenshots and recordings.
 - `docs/BCI_EXPERIMENT.md` — the interactive BCI experiment: models, sources, assumptions, acceptance results, limits; `docs/evidence/experiment/` holds its test report and screenshots.

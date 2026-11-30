@@ -4,7 +4,28 @@ Date: 2026-11-17. Branch `feature/brain-atlas-studio` in `~/bci_studio`, pushed 
 owner's request (no pull request opened, nothing merged, published or deployed). The owner confirmed on 2026-11-18
 that the studio stays in this repository. One engineering agent; no sub-agents or second model were used.
 
-## 00 · Embodied exploration — 2026-11-25/26 (read this first)
+## 000 · Mission 01, “Restore movement” — 2026-11-26 (read this first)
+
+Branch `feature/neuroverse-mission01`, cut from `feature/neuroverse-embodied` @ `058cad6`. **Record: `docs/MISSION01.md`.**
+One engineering agent; no sub-agents.
+
+- `#/world` is now a mission: research bay → brain → tissue → timing experiment → two contacts → model boundary →
+  rig → signal chain → calibration → reach test → the arm through the decoder → fault drills. `#/world/free` is the
+  previous build (free exploration), with its own saved record; its 32-step suite runs against that route.
+- What decides a result is in `src/world/model/mission.ts` (pure) and `model/pilot.ts` (the rig, the reach test).
+  The baseline is 3 of 8 (fingerprint `f82eebf2`); the pass mark is 7 of 8.
+- The surrogate’s behaviour with the default rig is bin-for-bin what it was (unit-tested); the earlier suites pass.
+- The game-controller work of the same day (`gamepad.ts`, `journey/pad.ts`, `docs/EMBODIED.md` §3b) is its own
+  commit, `9ddbc8b`, on `feature/neuroverse-embodied` (pull request 3): exactly the state the owner confirmed
+  working. This branch is that commit plus one commit for the mission. The ref
+  `refs/snapshots/controller-2026-11-26` holds the same tree and exists in this checkout only.
+- Not done: no person has played it; nothing new has been tried on a physical controller by the agent; frame times
+  are measured in headless Chrome only.
+- Both were committed on 2026-11-30 at the owner's request, who asked in the same message for everything to be
+  pushed; `git branch -vv` says whether the remote has them. No pull request was opened for this branch; nothing
+  merged or deployed.
+
+## 00 · Embodied exploration — 2026-11-25/26
 
 Branch `feature/neuroverse-embodied`, cut from `feature/neuroverse-world` @ `3786e0d` (which is pushed and has pull
 request #2 open against `feature/bci-experiment`). **The embodied build (`058cad6`) was pushed on 2026-11-26 at the

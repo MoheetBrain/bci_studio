@@ -179,7 +179,7 @@ export function nearSurface(pos: V3, cells: ReadonlyArray<{ centre: V3; radius: 
 // pixels wide), and then the smallest miss on screen wins. Two exceptions, both deliberate: manipulation handles are
 // drawn on top and are picked first; and a declared connection (a thin tube that starts inside a cell body) gives way
 // to a body behind it that looks clearly wider, as before.
-export type BodyKind = 'cell' | 'context' | 'site' | 'link' | 'landmark' | 'handle';
+export type BodyKind = 'cell' | 'context' | 'site' | 'link' | 'landmark' | 'handle' | 'device';
 export interface PickBody {
   kind: BodyKind;
   id: string;

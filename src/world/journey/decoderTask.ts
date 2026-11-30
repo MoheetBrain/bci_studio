@@ -13,7 +13,7 @@
 // scene and the instruments show. While the task is not the running model nothing is asked of it.
 import { create } from 'zustand';
 import { controller } from '../controller';
-import { PILOT_BIN_MS, PILOT_CH, PILOT_UNITS, intentCode, type PilotDecoderId, type PilotFault, type PilotSnapshot } from '../model/pilot';
+import { PILOT_BIN_MS, PILOT_CH, PILOT_UNITS, intentCode, type PilotDecoderId, type PilotFault, type PilotRig, type PilotSnapshot, type ReachTest } from '../model/pilot';
 import { PilotHost, type PilotInfo, type PilotProgress, type PilotReq } from '../pilotHost';
 import { rt } from '../runtime';
 import { useJourney } from './journeyStore';
@@ -39,6 +39,10 @@ interface TaskState {
 export const useTask = create<TaskState>(() => ({ status: 'off', progress: null, info: null, snap: null, last: null, paused: false, offThread: true, note: null, hitsAtFault: null, recovery: 'none' }));
 
 export const task = {
+  /** Told about every bin the session reports (the mission listens here). */
+  onSnap: null as null | ((s: PilotSnapshot) => void),
+  /** The rig a session of this page starts from when none is given (the mission sets its baseline here). */
+  startRig: null as null | Partial<PilotRig>,
   host: null as PilotHost | null, acc: 0, inflight: false, stepOnce: false,
   prev: null as PilotSnapshot | null, cur: null as PilotSnapshot | null, arrived: 0, shown: 0,
   /** Intended and decoded velocity of the last HIST bins (x, y, x, y per bin), and the two cursor trails. */
@@ -80,21 +84,26 @@ export async function clearFaults(): Promise<void> { const had = useTask.getStat
 export async function setDecoder(id: PilotDecoderId): Promise<void> { const had = useTask.getState().hitsAtFault != null; await command({ op: 'decoder', id }); if (had) useTask.setState({ recovery: 'decoder' }); }
 export async function evaluate(): Promise<void> { await command({ op: 'evaluate' }); }
 export async function centre(): Promise<void> { await command({ op: 'centre' }); }
+/** Change the recording set-up (model/pilot.ts, PilotRig). The decoders are not refitted. */
+export async function setRig(rig: Partial<PilotRig>): Promise<void> { await command({ op: 'rig', rig }); }
+/** Run the reach test on the set-up as it is now; the live task is not touched by it. */
+export async function runTest(): Promise<ReachTest | null> { await command({ op: 'test' }); return useTask.getState().info?.test ?? null; }
 
 /** Start the worker and fit the decoders (about a second, off the drawing thread). Safe to call more than once. */
-export async function startTask(seed = 7): Promise<void> {
+export async function startTask(seed = 7, rig?: Partial<PilotRig>, decoder?: PilotDecoderId): Promise<void> {
   if (task.host) return;
   task.host = new PilotHost(); task.acc = 0; task.inflight = false;
   clearTraces();
   useTask.setState({ status: 'starting', info: null, note: null, offThread: task.host.offThread, hitsAtFault: null, recovery: 'none', paused: false });
   try {
-    const r = await call({ op: 'new', seed });
+    const r = await call({ op: 'new', seed, ...(rig ?? task.startRig ? { rig: rig ?? task.startRig! } : {}) });
     useTask.setState({ info: r.info ?? null, status: 'ready' });
     await calibrate();
+    if (decoder && decoder !== 'linear') await command({ op: 'decoder', id: decoder });
   } catch (e) { useTask.setState({ status: 'error', note: e instanceof Error ? e.message : String(e) }); }
 }
 /** A new session from the same seed: the task's own complete reset (decoders are fitted again from the same data). */
-export async function resetTask(): Promise<void> { stopTask(); await startTask(7); }
+export async function resetTask(rig?: Partial<PilotRig>): Promise<void> { stopTask(); await startTask(7, rig); }
 export function stopTask(): void { task.host?.dispose(); task.host = null; clearTraces(); useTask.setState({ status: 'off', info: null }); rt.site.fill(0, 1); }
 
 export function setTaskPaused(p: boolean): void { useTask.setState({ paused: p }); }
@@ -125,6 +134,7 @@ function onSnap(s: PilotSnapshot): void {
   const j = useJourney.getState(), st = useTask.getState();
   if (!j.beats.engineer && s.hits >= 2) j.tick('engineer');
   if (!j.beats.recover && st.hitsAtFault != null && st.recovery !== 'none' && s.hits >= st.hitsAtFault + 2) j.tick('recover');
+  task.onSnap?.(s);
 }
 
 /**

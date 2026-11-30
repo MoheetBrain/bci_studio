@@ -9,7 +9,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
-import { CapsuleGeometry, CylinderGeometry, Group, LatheGeometry, MeshPhysicalMaterial, MeshStandardMaterial, SphereGeometry, TorusGeometry, Vector2, type Mesh } from 'three';
+import { CapsuleGeometry, CylinderGeometry, Group, LatheGeometry, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Quaternion, SphereGeometry, TorusGeometry, Vector2, Vector3, type Mesh } from 'three';
+import { SPEEDS_UM_S, speedOf } from './flight';
 import { controller } from './controller';
 import { rt } from './runtime';
 import { useWorld } from './worldStore';
@@ -19,6 +20,8 @@ export const CRAFT_LENGTH_UM = 17.5;
 
 export function Craft() {
   const root = useRef<Group>(null), arm = useRef<Group>(null), fore = useRef<Group>(null), lens = useRef<Mesh>(null), tip = useRef<Mesh>(null);
+  const ring = useRef<Mesh>(null), wake = useRef<Mesh>(null), beam = useRef<Mesh>(null), spot = useRef<Mesh>(null), n = useRef(0), hitAt = useRef<[number, number, number] | null>(null);
+  const v = useMemo(() => ({ a: new Vector3(), b: new Vector3(), d: new Vector3(), q: new Quaternion(), up: new Vector3(0, 1, 0) }), []);
   const inspect = useWorld((s) => s.ctl.mode === 'orbit'), first = useWorld((s) => s.ctl.viewKind === 'first');
   const made = useMemo(() => {
     // the hull: a slim pearl body, a little flattened; its long axis is the craft's forward (−z)
@@ -63,13 +66,34 @@ export function Craft() {
     }
     if (lens.current) (lens.current.material as MeshStandardMaterial).emissiveIntensity = 1.35 + 0.25 * Math.sin(clock.elapsedTime * 1.3);
     if (tip.current) (tip.current.material as MeshStandardMaterial).emissiveIntensity = 0.5 + 1.6 * want;
+    // the tail answers the throttle: brighter and with a short wake the faster the craft goes. Feedback only.
+    const thrust = Math.min(1, speedOf(s) / SPEEDS_UM_S[s.speedLevel]);
+    if (ring.current) (ring.current.material as MeshStandardMaterial).emissiveIntensity = 0.8 + 2.6 * thrust;
+    if (wake.current) { wake.current.scale.set(1, 1, 0.2 + 2.4 * thrust); (wake.current.material as MeshBasicMaterial).opacity = 0.05 + 0.32 * thrust; }
+    // the scan line: from the lens to what the centre mark (or the pointer) is on, while flying. It measures nothing —
+    // it shows which thing an action would apply to, at its true depth in the scene.
+    if (beam.current && spot.current) {
+      if (++n.current % 3 === 0) { const at = controller.mode === 'fly' && controller.context === 'explore' && (controller.padAim || controller.captured) ? controller.aimPoint() : null, h = at ? controller.hitAt(at[0], at[1]) : null; hitAt.current = h && h.kind !== 'handle' && h.t < 900 ? h.point : null; }
+      const p = hitAt.current;
+      beam.current.visible = spot.current.visible = !!p && g.visible;
+      if (p) {
+        v.a.set(0, 0, -8.4).applyEuler(g.rotation).add(g.position); v.b.set(p[0], p[1], p[2]); v.d.copy(v.b).sub(v.a);
+        const len = v.d.length();
+        beam.current.position.copy(v.a).addScaledVector(v.d, 0.5); beam.current.quaternion.copy(v.q.setFromUnitVectors(v.up, v.d.normalize())); beam.current.scale.set(1, len, 1);
+        spot.current.position.copy(v.b); spot.current.quaternion.copy(v.q); const k = Math.max(1, len / 90) * (1 + 0.12 * Math.sin(clock.elapsedTime * 6)); spot.current.scale.set(k, k, k);
+      }
+    }
   });
 
   return (
+    <>
+    <mesh ref={beam} visible={false} name="scan-line"><cylinderGeometry args={[0.1, 0.1, 1, 5]} /><meshBasicMaterial color="#7FE7FF" transparent opacity={0.34} fog={false} depthWrite={false} /></mesh>
+    <mesh ref={spot} visible={false} rotation={[Math.PI / 2, 0, 0]} name="scan-spot"><torusGeometry args={[1.5, 0.16, 6, 24]} /><meshBasicMaterial color="#BFF6FF" transparent opacity={0.9} fog={false} depthTest={false} /></mesh>
     <group ref={root} name="player-craft">
       <mesh geometry={made.hull} material={made.pearl} />
       <mesh geometry={made.tail} material={made.graphite} />
-      <mesh geometry={made.tailRing} material={made.glow} position={[0, 0, 8.7]} />
+      <mesh ref={ring} geometry={made.tailRing} material={made.glow} position={[0, 0, 8.7]} />
+      <mesh ref={wake} position={[0, 0, 9]} rotation={[-Math.PI / 2, 0, 0]}><coneGeometry args={[1.05, 6, 16, 1, true]} /><meshBasicMaterial color="#7FE7FF" transparent opacity={0.1} fog={false} depthWrite={false} /></mesh>
       <mesh geometry={made.collar} material={made.graphite} position={[0, 0, 0.4]} />
       {/* two outboard pods on thin wings */}
       {[-1, 1].map((sx) => (
@@ -101,5 +125,6 @@ export function Craft() {
       {/* while the camera is away looking at something, the craft says which one it is */}
       {inspect && !first && <Html position={[0, 8.5, 0]} center zIndexRange={[4, 0]}><span className="w-tag" data-testid="craft-tag">your craft · waiting here</span></Html>}
     </group>
+    </>
   );
 }

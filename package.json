@@ -23,6 +23,7 @@
     "test:e2e": "npm run build && node tests/e2e/walkthrough.mjs",
     "test:e2e:experiment": "npm run build && node tests/e2e/experiment.mjs",
     "test:e2e:world": "npm run build && node --disable-warning=ExperimentalWarning tests/e2e/world.mjs",
+    "test:e2e:mission": "npm run build && node --disable-warning=ExperimentalWarning tests/e2e/mission.mjs",
     "perf:world": "npm run build && node tests/e2e/world-perf.mjs",
     "record:world": "npm run build && node tests/e2e/world-walkthrough.mjs",
     "test:e2e:neuroverse": "npm run build && node tests/e2e/neuroverse.mjs",

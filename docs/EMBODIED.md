@@ -1,7 +1,12 @@
 # Hamiltonian Neuroverse — embodied exploration and spatial engineering
 
-Date: 2026-11-25 · Branch `feature/neuroverse-embodied`, cut from `feature/neuroverse-world` @ `3786e0d` · committed
-locally; **not pushed, no pull request, nothing merged, published or deployed** · one engineering agent; no sub-agents,
+> **2026-11-26 — superseded as the current state by Mission 01** (`docs/MISSION01.md`, branch `feature/neuroverse-mission01`).
+> What this document describes is now the free exploration at `#/world/free`, and it is the code the mission runs on.
+> Its numbers (167 unit tests, the 32-step suite) are as of this build; the suite still passes on the mission branch, at the new address.
+
+Date: 2026-11-25 · Branch `feature/neuroverse-embodied`, cut from `feature/neuroverse-world` @ `3786e0d` · pushed
+on 2026-11-26 at the owner's request, with pull request #3 open against `feature/neuroverse-world`; **nothing
+merged, published or deployed** · one engineering agent; no sub-agents,
 no second model, no paid or generative service, **no new dependency**.
 
 This is the record of the build that followed `docs/WORLD.md`. That document describes the integrated world as it

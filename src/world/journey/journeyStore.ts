@@ -16,7 +16,14 @@ import type { SavedLab } from '../model/journey';
 import { SAVE_KEY, SAVE_KEY_V1, readSaved, type Level, type Saved, type SavedPose, type Station } from '../model/saved';
 
 export type { Level, Station } from '../model/saved';
-export type Place = 'brain' | 'entering' | 'cortex' | 'leaving';
+export type Place = 'bay' | 'brain' | 'entering' | 'cortex' | 'leaving';
+/**
+ * `#/world` is Mission 01: it starts in the research bay and keeps its own saved record, so that a mission always
+ * begins with the experiment as found. `#/world/free` is the earlier free exploration (no bay, no mission, every
+ * instrument panel on screen) with the record it always had. Which one this page is, is decided when it loads.
+ */
+export const MISSION_MODE = typeof location === 'undefined' || !/^#\/world\/free\b/.test(location.hash);
+const KEY = MISSION_MODE ? 'hbci.world.m01.journey.v2' : SAVE_KEY;
 export interface RegionPick { id: string; name: string; hemisphere: string; tissue: string; group: string | null; enterable: boolean }
 
 /** The steps of the authored route. Each is ticked by something that actually happened, in any order. */
@@ -38,7 +45,7 @@ export const BEATS = [
 export type BeatId = (typeof BEATS)[number]['id'];
 
 function stored(key: string): unknown { try { return JSON.parse(localStorage.getItem(key) ?? 'null'); } catch { return null; } }
-function load(): Saved { return readSaved(typeof localStorage === 'undefined' ? null : stored(SAVE_KEY), typeof localStorage === 'undefined' ? null : stored(SAVE_KEY_V1), BLOCK); }
+function load(): Saved { return readSaved(typeof localStorage === 'undefined' ? null : stored(KEY), typeof localStorage === 'undefined' || MISSION_MODE ? null : stored(SAVE_KEY_V1), BLOCK); }
 const saved = load();
 
 interface JourneyState {
@@ -73,7 +80,7 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 function flush(): void {
   if (timer) { clearTimeout(timer); timer = null; }
   if (!Object.keys(pending).length) return;
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ ...load(), ...pending, v: 2 })); } catch { /* storage unavailable: nothing is remembered */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ ...load(), ...pending, v: 2 })); } catch { /* storage unavailable: nothing is remembered */ }
   pending = {};
 }
 function write(p: Partial<Saved>): void {
@@ -84,7 +91,7 @@ function write(p: Partial<Saved>): void {
 export const flushSaved = flush;
 
 export const useJourney = create<JourneyState>((set, get) => ({
-  place: 'brain', station: 'circuit', level: saved.level,
+  place: MISSION_MODE ? 'bay' : 'brain', station: 'circuit', level: saved.level,
   region: null, hoverRegion: null, entry: saved.entry,
   beats: saved.beats as Partial<Record<BeatId, boolean>>, guide: saved.guide, visited: saved.visited, declared: saved.declared, owner: 'observer',
   resume: saved.visited && saved.lab ? { lab: saved.lab, pose: saved.pose, station: saved.station } : null,
@@ -97,7 +104,7 @@ export const useJourney = create<JourneyState>((set, get) => ({
     if (Object.keys(keep).length) write(keep);
   },
   remember: (p) => write(p),
-  forget: () => { try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_KEY_V1); } catch { /* nothing to forget */ } pending = {}; set({ beats: {}, visited: false, declared: false, resume: null, guide: true, level: 'observe', station: 'circuit', entry: null }); },
+  forget: () => { try { localStorage.removeItem(KEY); if (!MISSION_MODE) localStorage.removeItem(SAVE_KEY_V1); } catch { /* nothing to forget */ } pending = {}; set({ beats: {}, visited: false, declared: false, resume: null, guide: true, level: 'observe', station: 'circuit', entry: null }); },
 }));
 /** How the tissue was last shown (read once, when the world opens). */
 export const savedReveal = saved.reveal;

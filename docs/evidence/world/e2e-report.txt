@@ -1,12 +1,12 @@
-The world (#/world) — end-to-end test (embodied build: craft, whole-object pointing, placed contacts)
-Run: 2026-11-26T12:39:37.673Z   Build: production (vite preview)   Viewport: 1440 × 900, device pixel ratio 1, headless
+The world, free exploration (#/world/free; Mission 01 is at #/world and has its own suite, tests/e2e/mission.mjs) — end-to-end test (embodied build: craft, whole-object pointing, placed contacts)
+Run: 2026-11-26T22:46:58.787Z   Build: production (vite preview)   Viewport: 1440 × 900, device pixel ratio 1, headless
 Browser: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
 Graphics: ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Ultra, Unspecified Version)
 
 32 of 32 steps passed.
 
-PASS  1 entrance: #/world opens on the whole brain with one obvious action — no chooser, no questionnaire, no page scroll
-          brain on screen 76 % of the view’s height; 37 words of text; ready 1.5 s after two page loads (cold cache not measured here)  [1.7 s]
+PASS  1 entrance: #/world/free opens on the whole brain with one obvious action — no chooser, no questionnaire, no page scroll
+          brain on screen 76 % of the view’s height; 37 words of text; ready 1.2 s after two page loads (cold cache not measured here)  [1.4 s]
 PASS  2 whole brain: drag turns it, hover names the atlas region, a click selects it; the precentral gyrus is not passed off as M1
           drag turned the view -1.19 rad; hover and click resolve atlas structures (also left superior temporal gyrus, which offers no circuit)  [3.8 s]
 PASS  3 going in: a reversible dive with a statement of what changes; the tissue fills the view and the brain stays as a map
@@ -16,13 +16,13 @@ PASS  4 flight: keys move the observer and it stops by itself; drag looks withou
 PASS  5 mouse capture: the capturing click selects nothing; then the centre mark selects; Escape gives the pointer back and drops held keys
           capture refused by headless Chrome (message shown), then simulated → no selection on the capturing click → centre mark selects T → release forgets held keys  [2.5 s]
 PASS  6 selection: a click selects the cell under the pointer; its readout is the model’s value at the playhead; focus and exact return
-          card −66.6 mV = run value -66.5 mV at the playhead; F inspects (craft parked), R returns the camera to the craft  [3.6 s]
+          card −66.5 mV = run value -66.5 mV at the playhead; F inspects (craft parked), R returns the camera to the craft  [3.6 s]
 PASS  7 pause: the model stops, the observer does not; Step advances a quarter of a millisecond
-          paused at 3.00 ms: observer moved 54 µm, model time unchanged; Step = +0.25 ms  [2.2 s]
+          paused at 3.05 ms: observer moved 54 µm, model time unchanged; Step = +0.25 ms  [2.2 s]
 PASS  8 one cause: making input B fire 8 ms earlier is the only change — and the target fires; the screen’s numbers are the model’s
           B 22 → 14 ms: T fires at 17.61 ms, D at 21.04 ms; fingerprint 77f75184 equals an independent run; A contributes 9.9 mV and B 6.0 mV at that moment  [3.0 s]
 PASS  9 replay and compare: replaying is the same recording (not a new experiment); baseline, undo and reset restore exactly
-          Replay: same fingerprint 77f75184, same run number; inhibition on → no spike (independent run agrees); Undo, Back to baseline and Reset each restore the expected fingerprint  [4.2 s]
+          Replay: same fingerprint 77f75184, same run number; inhibition on → no spike (independent run agrees); Undo, Back to baseline and Reset each restore the expected fingerprint  [4.3 s]
 PASS  10 outside the cells: a recording contact reads a different quantity (µV, not mV) and counts the target’s spike and little else
           P1 counts 1 crossing(s) in this run; T’s is 109 µV (threshold 27 µV), independent computation agrees  [3.4 s]
 PASS  11 input ownership: a clicked button does not take the keys; a list or slider does, until Escape; a button reached with Tab behaves as a button
@@ -32,21 +32,21 @@ PASS  12 a different model, declared: at the array the circuit stops, a statemen
 PASS  13 piloting: the keys become the intent and nothing else — the observer does not move; the cursor moves by the decoder’s own terms
           observer pose identical before and after piloting; cursor +1.21 for “right”; base + Σ contact terms = decoded to 1e-9; Esc returns the keys  [4.8 s]
 PASS  14 break and recover: three contacts lost → control degrades; a different decoder (no refit) and a recalibration (refit) both bring it back
-          targets in 12 s — reference 8; contacts lost 2; Kalman (no refit) 6; recalibrated linear 8; replay from the log: identical path  [52.7 s]
+          targets in 12 s — reference 8; contacts lost 2; Kalman (no refit) 6; recalibrated linear 8; replay from the log: identical path  [52.8 s]
 PASS  15 the engineering behind it stays reachable and honest: the bypassed stages are named, and the full chain is one click away
           chain strip and panel name the bypassed stages; the Experiment scene opens from the panel  [3.0 s]
 PASS  16 return: out to the brain and back in without losing the experiment — also after closing the page
-          history of 3 runs and fingerprint 77f75184 survive a page reload and a trip out and back; the observer returns to its pose  [20.2 s]
+          history of 3 runs and fingerprint 77f75184 survive a page reload and a trip out and back; the observer returns to its pose  [20.1 s]
 PASS  17 smaller windows: nothing essential is covered, the page never scrolls, and the world keeps most of the height
           share of the window height taken by the 3D view — 1280×720 observe 80 %; 1280×720 understand 63 %; 1024×768 observe 86 %; 1024×768 understand 63 %  [3.1 s]
 PASS  18 the studio is still there: a discreet menu opens the atlas, and the three earlier prototypes are kept as development aids
           Studio menu → classic atlas → back; #/world/dev → chooser → Time-workshop prototype  [2.0 s]
 PASS  19 reduced motion: going in is a cut, not a flight
-          with “Reduce motion” on, the tissue is on screen 888 ms after the click and no camera glide runs  [1.6 s]
+          with “Reduce motion” on, the tissue is on screen 830 ms after the click and no camera glide runs  [1.8 s]
 PASS  20 the player is a craft in the scene: it has its own place and aim, the keys move IT, and the camera follows from behind
-          camera 65 µm behind/above the craft; W + drag: craft flew 137 µm and turned 0.61 rad with the camera 67–70 µm from it; largest step between samples 8 µm  [9.2 s]
+          camera 65 µm behind/above the craft; W + drag: craft flew 128 µm and turned 0.61 rad with the camera 65–70 µm from it; largest step between samples 8 µm  [9.2 s]
 PASS  21 one player state: first person, Inspect and Return never move the craft; a movement key or a new command interrupts from where things are — nothing snaps
-          V: same pose, camera in the craft; Inspect: craft parked, W returns to flying with the camera moving ≤ 44 µm per sample; an interrupted journey stops 67 µm short of its destination  [9.3 s]
+          V: same pose, camera in the craft; Inspect: craft parked, W returns to flying with the camera moving ≤ 44 µm per sample; an interrupted journey stops 68 µm short of its destination  [9.3 s]
 PASS  22 pointing: the body and every branch of a neuron resolve to that one neuron, from more than one side; selecting it does not stop the flying; a context cell says it has no model
           T: 25/25 branch points from the front (apical dendrite, basal dendrite, cell body, axon), 23/26 from behind — the rest had something nearer in front; click on its apical dendrite selects T and W still flies; ctx15: “no dynamic model”; low detail 23/24  [13.3 s]
 PASS  23 the reconstructed neuron: structure from published data, named with its source and licence, with no model and no trace; the tissue can be thinned and brought back
@@ -56,17 +56,17 @@ PASS  24 placing: a contact is taken in hand, previewed where it would go, put d
 PASS  25 moving P1: its samples become exactly the declared function of its new place; P2’s samples and every spike time do not change; flying changes neither
           drag = 1 step, x only (38.6 µm); P2 identical (1201 samples), spikes identical, fingerprint 77f75184; P1 = independent probeRecording at the new place (≤1e-4 µV); nearer 44 → 39 µm; flying/view changes: no difference; on a cell and at the block edge: finite  [6.3 s]
 PASS  26 left behind: the contacts stay when the craft flies away, when the player goes out to the brain and back, and after a reload; an older save is read
-          contacts unchanged after flying 134 µm away, after brain → back, and after a reload (history 7 steps, fingerprint 77f75184); a version-1 save restores its 2-step experiment with no contacts  [18.5 s]
+          contacts unchanged after flying 132 µm away, after brain → back, and after a reload (history 7 steps, fingerprint 77f75184); a version-1 save restores its 2-step experiment with no contacts  [18.5 s]
 PASS  27 two models, kept apart: P1 and P2 are never decoder inputs, and the decoder’s eight contacts are not theirs
           decoder: 8 contacts, calibration 1 unchanged by moving P1; P1/P2 cannot be taken at the array; Decoder Pilot keys leave the craft still, Esc returns to Explore  [15.3 s]
 PASS  28 mouse look refused: the player is told what still works, and it does
           capture refused → notice shown; drag-look and flying unaffected  [5.1 s]
 PASS  29 a game controller flies the craft: the sticks and triggers move and turn IT, by how far they are pushed; a centre mark is the aim; nothing is done by a button that was already down
-          forward 84 µm in 0.7 s; half stick 43 µm; turn -0.92 rad; rest drift 0.000 µm; run and recordings unchanged  [11.2 s]
+          forward 84 µm in 0.7 s; half stick 42 µm; turn -0.96 rad; rest drift 0.000 µm; run and recordings unchanged  [11.2 s]
 PASS  30 the controller’s buttons are the world’s own actions: A selects at the centre mark and puts a contact down, an arrow is dragged by holding A, B steps back — and a move is still one step that changes only that contact’s record
-          A selected T at the centre mark; P1 put down at the preview; arrow drag 12.2 µm along x as one step; P2 and all spike times identical; P1 = independent recomputation  [9.3 s]
+          A selected T at the centre mark; P1 put down at the preview; arrow drag 12.1 µm along x as one step; P2 and all spike times identical; P1 = independent recomputation  [9.3 s]
 PASS  31 places and the decoder from the controller: View goes to the array, A accepts its statement, Menu takes the decoder — the left stick is then the intent and nothing else; holding View leaves for the brain, where the sticks turn it and A goes back in
-          stick right → intent [1,0], cursor +1.22; part-way → 45 %; craft still; View tap/hold told apart; back in with A  [25.8 s]
+          stick right → intent [1,0], cursor +1.22; part-way → 45 %; craft still; View tap/hold told apart; back in with A  [25.7 s]
 PASS  32 a narrow, tall window (a side pane): a place the craft is sent to is reached even when the best viewpoint lies outside the block; turning throws nothing; the controller’s buttons are listed first
           721 × 1324: arrived at the array inside the block (264, 540, 760), at rest; no errors while turning at 721 × 1324 and 900 × 620  [16.3 s]
 

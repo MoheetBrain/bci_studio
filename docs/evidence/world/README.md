@@ -8,7 +8,7 @@ and no expert has reviewed it.
 | File | What it is | How to reproduce |
 |---|---|---|
 | `checks.txt` | Typecheck, all unit tests and the model-versus-RTL checks on this branch | `npm run check` |
-| `e2e-report.txt` | The 32-step browser test of `#/world` (headless Chrome, production build): the 19 steps of the integrated world, updated; 9 for the embodied build; 4 for the game controller and the narrow window (2026-11-26) | `npm run test:e2e:world` |
+| `e2e-report.txt` | The 32-step browser test of the free exploration — at `#/world` when it was written, at `#/world/free` since Mission 01 took `#/world` (2026-11-26; the report and the screens here were re-made on the mission branch at the new address) — (headless Chrome, production build): the 19 steps of the integrated world, updated; 9 for the embodied build; 4 for the game controller and the narrow window (2026-11-26) | `npm run test:e2e:world` |
 | `screens/*.png` | Screenshots taken by that test at the moments it asserts on (`20-…` to `26-…` are the embodied steps, `29-…` to `32-…` the controller steps) | same |
 | `performance.txt` | Frame intervals, main-thread work, response, **pointing time**, loading, memory and the real pointer-capture grant, in a visible window at two pixel densities; includes the first minute and a close approach to the reconstructed neuron | `npm run perf:world` |
 | `video/world-walkthrough.mp4` | One continuous take of a script going through the route: brain → in → flying the craft → pointing at a branch → Inspect / isolate → one changed cause → P1 and P2 placed → P1 moved by its arrow and by steps → undo/redo → flying away → the array and Decoder Pilot → out, back in, and a reload | `npm run record:world` |

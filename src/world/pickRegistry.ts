@@ -7,6 +7,7 @@ import type { PickBody } from './flight';
 const sets = new Map<string, PickBody[]>();
 let version = 0;
 export function setBodies(key: string, bodies: PickBody[] | null): void { if (bodies) sets.set(key, bodies); else sets.delete(key); version++; }
-export const allBodies = (): PickBody[] => [...sets.values()].flat();
+/** Every body, or only those whose key passes `of` (two scenes are mounted at once in the mission: the bay's keys start with 'bay-'). */
+export const allBodies = (of?: (key: string) => boolean): PickBody[] => [...sets.entries()].filter(([k]) => !of || of(k)).flatMap(([, v]) => v);
 export const bodiesVersion = (): number => version;
 export function clearBodies(): void { sets.clear(); version++; }
