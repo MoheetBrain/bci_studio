@@ -51,6 +51,9 @@ const near = (a, b, tol, msg) => { if (!(Math.abs(a - b) <= tol)) throw new Erro
 
 const browser = await chromium.launch({ channel: 'chrome', headless: !process.env.HEADED, args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--use-angle=metal'] });
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+// A game controller, simulated: the page is given what a browser would report for one (`window.__pads`, empty until a
+// step plugs one in). The world reads it through navigator.getGamepads exactly as it would read a real one.
+await ctx.addInitScript(() => { window.__pads = []; Object.defineProperty(Navigator.prototype, 'getGamepads', { configurable: true, value: () => window.__pads }); });
 const page = await ctx.newPage();
 page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
 page.on('pageerror', (e) => consoleErrors.push(String(e)));
@@ -968,6 +971,242 @@ await step('28 mouse look refused: the player is told what still works, and it d
   const p = await pose(); await hold('KeyW', 300); await wait(300);
   assert(dist((await pose()).pos, p.pos) > 15, 'and the keys fly');
   return 'capture refused → notice shown; drag-look and flying unaffected';
+});
+
+// ── a game controller ───────────────────────────────────────────────────────────────────────────────────────────
+// Buttons by the standard layout's numbers; sticks as the browser reports them (y grows downwards).
+const BTN = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, view: 8, menu: 9, ls: 10, rs: 11, up: 12, down: 13, left: 14, right: 15 };
+const PAD_ID = 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)';
+const pad = (s = {}, id = PAD_ID) => page.evaluate(({ s, id }) => {
+  const buttons = Array.from({ length: 17 }, (_, i) => { const v = s.buttons?.[i] ?? 0; return { pressed: v > 0.5, touched: v > 0, value: v }; });
+  window.__pads = [{ id, index: 0, connected: true, mapping: 'standard', timestamp: performance.now(), axes: [s.lx ?? 0, s.ly ?? 0, s.rx ?? 0, s.ry ?? 0], buttons }];
+}, { s, id });
+const unplug = () => page.evaluate(() => { window.__pads = []; });
+const press = async (name, ms = 90) => { await pad({ buttons: { [BTN[name]]: 1 } }); await wait(ms); await pad({}); await wait(110); };
+// put the craft somewhere, in first person, with the centre mark exactly on a point of the scene
+const aimCentreAt = (target, from) => page.evaluate(({ target, from }) => {
+  const c = window.__world.controller; if (c.viewKind !== 'first') c.setView('first');
+  const e = [from[0], from[1] + 0.8, from[2]], d = [target[0] - e[0], target[1] - e[1], target[2] - e[2]];
+  c.auto = null; c.setPose({ pos: from, yaw: Math.atan2(-d[0], -d[2]), pitch: Math.atan2(d[1], Math.hypot(d[0], d[2])) }); c.snapCamera();
+}, { target, from });
+const padState = () => page.evaluate(() => { const c = window.__world.controller; return { aim: c.padAim, steering: c.steering, pad: { ...c.pad }, manip: c.manipulating }; });
+
+await step('29 a game controller flies the craft: the sticks and triggers move and turn IT, by how far they are pushed; a centre mark is the aim; nothing is done by a button that was already down', async () => {
+  await page.selectOption(T('goto'), 'circuit'); await settle(); await atCircuit(); await worldFocus();
+  await page.evaluate(() => window.__world.store.getState().select(null));
+  const l0 = await lab(), spikes0 = await spikesNow(), r0 = { p1: await recOf('P1'), p2: await recOf('P2') };
+  eq(await attr('journey', 'data-pad'), '0', 'no controller yet: the pointer is what points'); assert(!(await has('reticle')), 'and there is no centre mark');
+  // plugged in with the select button already held down: that press only wakes it up
+  await pad({ buttons: { [BTN.a]: 1 } }); await wait(350);
+  eq((await sel()), null, 'a button that was down when the controller appeared selected nothing');
+  assert(/Controller connected/.test(await txt('notice')) && /left stick flies/.test(await txt('notice')), 'the player is told it is connected and what the sticks do');
+  await pad({}); await wait(150);
+  // left stick: forward, at the speed on screen; then it stops by itself
+  const a0 = await craftAndCam();
+  await pad({ ly: -1 }); await wait(700);
+  eq(await attr('journey', 'data-pad'), '1', 'the controller is what points now'); assert(await has('reticle'), 'a centre mark shows the aim');
+  eq(await attr('journey', 'data-input'), 'explore', 'still Explore'); assert(/sticks fly your craft/.test(await txt('owner')), 'the mode line says what the sticks do');
+  await pad({}); await wait(450);
+  const a1 = await craftAndCam(); await wait(300); const a2 = await craftAndCam();
+  const f = [-Math.sin(a0.yaw) * Math.cos(a0.pitch), Math.sin(a0.pitch), -Math.cos(a0.yaw) * Math.cos(a0.pitch)], moved = [0, 1, 2].map((k) => a1.craft[k] - a0.craft[k]), along = moved[0] * f[0] + moved[1] * f[1] + moved[2] * f[2];
+  assert(along > 60 && along < 110, `full forward for 0.7 s at 120 µm/s carried the craft ${along.toFixed(0)} µm`);
+  assert(Math.hypot(moved[0] - f[0] * along, moved[1] - f[1] * along, moved[2] - f[2] * along) < 1.5, 'straight along its own aim');
+  assert(dist(a1.craft, a2.craft) < 0.01, 'and it is at rest once the stick is let go');
+  assert(dist(a1.cam, a1.craft) > 30, 'the camera followed from behind: it is the craft that moved');
+  // half-way is half as fast
+  const h0 = await craftAndCam(); await pad({ ly: -0.58 }); await wait(700); await pad({}); await wait(450); const h1 = await craftAndCam();
+  const half = dist(h0.craft, h1.craft);
+  assert(half > along * 0.36 && half < along * 0.66, `half-way on the stick is about half the distance (${half.toFixed(0)} against ${along.toFixed(0)} µm)`);
+  // a stick that does not quite centre does nothing
+  await pad({ lx: 0.1, ly: -0.1, rx: 0.08 }); await wait(400); const dz = await craftAndCam(); await pad({});
+  assert(dist(dz.craft, h1.craft) < 0.01 && dz.yaw === h1.yaw, 'inside the dead zone nothing moves or turns');
+  // right stick turns the craft; triggers lift it
+  await pad({ rx: 1 }); await wait(400); await pad({}); await wait(120); const t1 = await craftAndCam();
+  assert(t1.yaw < h1.yaw - 0.5 && dist(t1.craft, h1.craft) < 0.5, `right on the right stick turned the craft to the right (${(t1.yaw - h1.yaw).toFixed(2)} rad) without moving it`);
+  await pad({ ry: -1 }); await wait(300); await pad({}); await wait(120); const t2 = await craftAndCam();
+  assert(t2.pitch > t1.pitch + 0.25, 'up on the right stick looks up');
+  await page.evaluate(() => window.__world.controller.setPose({ ...window.__world.controller.pose(), pitch: 0 }));
+  const u0 = await craftAndCam(); await pad({ buttons: { [BTN.rt]: 1 } }); await wait(400); await pad({}); await wait(400); const u1 = await craftAndCam();
+  assert(u1.craft[1] > u0.craft[1] + 25, 'the right trigger goes up'); await pad({ buttons: { [BTN.lt]: 0.6 } }); await wait(400); await pad({}); await wait(400);
+  const u2 = await craftAndCam(); assert(u2.craft[1] < u1.craft[1] - 8 && u1.craft[1] - u2.craft[1] < u1.craft[1] - u0.craft[1], 'the left trigger, pressed part-way, goes down more slowly');
+  // brake, speed, view
+  const b0 = await craftAndCam(); await pad({ ly: -1, buttons: { [BTN.x]: 1 } }); await wait(700); await pad({}); await wait(300); const b1 = await craftAndCam();
+  assert(dist(b0.craft, b1.craft) < along * 0.3, 'with X held it creeps (brake / precise)');
+  const sp = () => page.evaluate(() => window.__world.controller.s.speedLevel), s0 = await sp();
+  await press('rb'); eq(await sp(), s0 + 1, 'RB: one step faster'); assert(/Speed: \d+ µm\/s/.test(await txt('notice')), 'and says the speed');
+  await press('lb'); eq(await sp(), s0, 'LB: one step slower');
+  await press('y'); eq(await attr('journey', 'data-view'), 'first', 'Y: first person'); await press('y'); eq(await attr('journey', 'data-view'), 'third', 'Y again: third person'); await settle();
+  await shot('29-controller-flying');
+  // the pointer takes the aim back when it moves over the view; the stick takes it again
+  await page.mouse.move(700, 420); await page.mouse.move(730, 440, { steps: 3 }); await wait(200);
+  eq(await attr('journey', 'data-pad'), '0', 'moving the pointer over the view makes the pointer the aim again'); assert(!(await has('reticle')), 'and the centre mark goes');
+  await pad({ ly: -0.5 }); await wait(150); await pad({}); await wait(150);
+  eq(await attr('journey', 'data-pad'), '1', 'the stick takes it back');
+  // none of this is an input of the experiment
+  const l1 = await lab();
+  eq(l1.digest, l0.digest, 'the run is the same'); eq(l1.runs, l0.runs, 'no step was added'); eq(await spikesNow(), spikes0, 'every spike time is the same');
+  assert(sameArr((await recOf('P1')).trace, r0.p1.trace) && sameArr((await recOf('P2')).trace, r0.p2.trace), 'and both recordings are identical, sample by sample');
+  notes.push('Game controller: SIMULATED. The test replaces navigator.getGamepads with a controller it sets the sticks and buttons of. No physical controller was connected in any run of this suite.');
+  return `forward ${along.toFixed(0)} µm in 0.7 s; half stick ${half.toFixed(0)} µm; turn ${(t1.yaw - h1.yaw).toFixed(2)} rad; rest drift ${dist(a1.craft, a2.craft).toFixed(3)} µm; run and recordings unchanged`;
+});
+
+await step('30 the controller’s buttons are the world’s own actions: A selects at the centre mark and puts a contact down, an arrow is dragged by holding A, B steps back — and a move is still one step that changes only that contact’s record', async () => {
+  await atCircuit(); await page.evaluate(() => window.__world.store.getState().select(null));
+  const t = await cellPos('T');
+  await pad({ ly: -0.4 }); await wait(80); await pad({}); await wait(80);
+  await aimCentreAt(t, [t[0] + 20, t[1] + 14, t[2] + 90]); await wait(300);
+  eq((await hov())?.id, 'T', 'what the centre mark is on lights up');
+  const p0 = await pose();
+  await press('a'); await wait(150);
+  eq((await sel())?.id, 'T', 'A selected the cell under the centre mark');
+  eq(await attr('journey', 'data-input'), 'explore', 'selecting did not change the mode'); assert(dist((await pose()).pos, p0.pos) < 1e-9, 'or move the craft');
+  // Inspect and back, with the d-pad and B
+  await press('up'); await settle();
+  eq(await attr('journey', 'data-input'), 'inspect', 'D-pad up: Inspect'); const craft = (await pose()).pos;
+  const c0 = await cam(); await pad({ rx: 1 }); await wait(350); await pad({}); await wait(150); const c1 = await cam();
+  assert(dist(c0.pos, c1.pos) > 5 && dist((await pose()).pos, craft) < 1e-9, 'the right stick orbits the camera; the craft waits where it is');
+  const d0 = dist(c1.pos, t); await pad({ buttons: { [BTN.rt]: 1 } }); await wait(350); await pad({}); await wait(150);
+  assert(dist((await cam()).pos, t) < d0 - 3 && dist((await pose()).pos, craft) < 1e-9, 'in Inspect the trigger moves the camera nearer, not the craft');
+  await press('b'); await settle(); eq(await attr('journey', 'data-input'), 'explore', 'B: back to the craft');
+  await press('b'); await wait(120); eq(await sel(), null, 'B again: nothing selected');
+  // a contact in hand, put down with A where the preview is
+  const before = { l: await lab(), spikes: await spikesNow(), p2: await recOf('P2') };
+  await press('left'); await wait(250);
+  eq(await attr('journey', 'data-tool'), 'P1', 'D-pad left takes P1 in hand'); assert(/press A to put it down/.test(await txt('notice')), 'and the instruction names the controller’s button');
+  await aimCentreAt(t, [t[0] + 20, t[1] + 14, t[2] + 90]); await wait(400);
+  const preview = await page.evaluate(() => window.__journey.stage.preview);
+  assert(preview, 'a preview shows where it would go');
+  await press('a'); await wait(300);
+  const placed = await lab();
+  eq(placed.tool, null, 'A put it down'); assert(dist(placed.contacts.P1, preview) < 0.11, 'exactly where the preview was');
+  eq(placed.runs, before.l.runs + 1, 'one step'); eq((await sel())?.id, 'P1', 'and it is selected');
+  // its x arrow, dragged by holding A and turning
+  const hx = await page.evaluate(() => { const b = window.__world.controller.bodies.find((x) => x.kind === 'handle' && x.id === 'P1:x'); return b ? Array.from(b.segs) : null; });
+  assert(hx, 'the selected contact has its arrows');
+  const on = [hx[0] * 0.25 + hx[3] * 0.75, hx[1], hx[2]];
+  await aimCentreAt(on, [on[0] + 6, on[1] + 10, on[2] + 70]); await wait(400);
+  assert(/drag/.test(await txt('handle-tag')), 'the arrow under the centre mark says what dragging it does');
+  await pad({ buttons: { [BTN.a]: 1 } }); await wait(150);
+  assert((await padState()).manip, 'holding A on the arrow takes hold of it');
+  await pad({ buttons: { [BTN.a]: 1 }, rx: 0.5 }); await wait(350); await pad({ buttons: { [BTN.a]: 1 } }); await wait(150);
+  const during = await lab(), live = await page.evaluate(() => window.__lab.contactAt('P1'));
+  eq(during.runs, placed.runs, 'while A is held nothing has joined the history'); assert(dist(live, placed.contacts.P1) > 3, 'but the contact follows the centre mark');
+  await shot('30-controller-dragging');
+  await pad({}); await wait(300);
+  const after = await lab(), q = after.contacts.P1;
+  eq(after.runs, placed.runs + 1, 'letting go makes it ONE step');
+  assert(Math.abs(q[0] - placed.contacts.P1[0]) > 3 && Math.abs(q[1] - placed.contacts.P1[1]) < 0.11 && Math.abs(q[2] - placed.contacts.P1[2]) < 0.11, `it slid along x only (${(q[0] - placed.contacts.P1[0]).toFixed(1)} µm)`);
+  // the same rule as with the mouse: only P1's record changed, and it is the declared function of where P1 is now
+  eq(await spikesNow(), before.spikes, 'every spike time of the circuit is the same'); eq(after.digest, before.l.digest, 'the run’s fingerprint is the same');
+  const now = { p1: await recOf('P1'), p2: await recOf('P2') };
+  assert(sameArr(now.p2.trace, before.p2.trace), 'P2’s samples are identical, all of them');
+  const mine = probeRecording(makeRun(after.setup).run, q, after.seed, 0);
+  assert(sameArr(now.p1.trace, Array.from(mine.trace), 1e-4), 'P1’s samples are exactly the observation function at its new position (independent computation, every sample)');
+  // a drag in progress is abandoned by B: the contact goes back and nothing is recorded
+  await aimCentreAt([hx[0] * 0.25 + hx[3] * 0.75 + (q[0] - placed.contacts.P1[0]), hx[1], hx[2]], [on[0] + 6 + (q[0] - placed.contacts.P1[0]), on[1] + 10, on[2] + 70]); await wait(400);
+  await pad({ buttons: { [BTN.a]: 1 } }); await wait(150);
+  if ((await padState()).manip) {
+    await pad({ buttons: { [BTN.a]: 1 }, rx: -0.5 }); await wait(250); await pad({ buttons: { [BTN.a]: 1, [BTN.b]: 1 } }); await wait(150); await pad({}); await wait(250);
+    const back = await lab();
+    eq(JSON.stringify(back.contacts.P1), JSON.stringify(q), 'B during a drag puts the contact back'); eq(back.runs, after.runs, 'and records nothing');
+  } else { await pad({}); notes.push('Step 30: the second grab of the arrow missed it, so cancelling a controller drag with B was not exercised in this run.'); }
+  await press('b'); await wait(120);
+  await page.evaluate(() => { const c = window.__world.controller; if (c.viewKind !== 'third') c.setView('third'); }); await settle();
+  return `A selected T at the centre mark; P1 put down at the preview; arrow drag ${(q[0] - placed.contacts.P1[0]).toFixed(1)} µm along x as one step; P2 and all spike times identical; P1 = independent recomputation`;
+});
+
+await step('31 places and the decoder from the controller: View goes to the array, A accepts its statement, Menu takes the decoder — the left stick is then the intent and nothing else; holding View leaves for the brain, where the sticks turn it and A goes back in', async () => {
+  await atCircuit();
+  await page.evaluate(() => window.__journey.store.getState().set({ declared: false }));
+  await pad({ ly: -0.4 }); await wait(80); await pad({}); await wait(80);
+  await press('menu'); await wait(200);
+  assert(/Press View to go there first/.test(await txt('notice')), 'at the circuit, Menu says where the decoder task is — and which button goes there');
+  await press('view'); await settle();
+  eq((await J()).station, 'array', 'View: to the electrode array'); assert(await has('declare'), 'the statement that this is a different model is shown');
+  const before = await taskNow();
+  await press('a'); await wait(300);
+  eq((await J()).declared, true, 'A accepted it'); assert(!(await has('declare')), 'and it is gone');
+  await page.waitForFunction(() => window.__task.store.getState().status === 'ready' && !!window.__task.store.getState().info?.calibration, null, { timeout: 90000 });
+  await press('menu'); await settle(); await wait(400);
+  eq(await attr('journey', 'data-context'), 'pilot', 'Menu: Decoder Pilot'); assert(/left stick is your intent/.test(await txt('owner')) && /left stick is your/i.test(await txt('move-note')), 'the screen says the stick is the intent now');
+  const p0 = await pose(), c0 = await taskNow();
+  await pad({ lx: 1 }); await wait(900);
+  const mid = await taskNow(), axes = await page.evaluate(() => window.__world.controller.pilotAxes());
+  await wait(500); await pad({}); await wait(250);
+  const p1 = await pose(), c1 = await taskNow();
+  assert(dist(p0.pos, p1.pos) < 1e-9 && p0.yaw === p1.yaw && p0.pitch === p1.pitch, 'the craft did not move at all while piloting with the stick');
+  eq(JSON.stringify(mid.intent), '[1,0]', 'stick right is “intend right” at full speed — the same intent the D key gives'); eq(JSON.stringify(axes), JSON.stringify({ x: 1, y: 0, slow: false }), 'as the controller reports it');
+  assert(c1.cursor[0] - c0.cursor[0] > 0.3, `the cursor went right by ${(c1.cursor[0] - c0.cursor[0]).toFixed(2)} of its workspace`);
+  assert(c1.bin > before.bin, 'the task ran');
+  // pushed part-way up and to the left: the slow intent, in the nearest of the eight directions
+  await pad({ lx: -0.34, ly: -0.34 }); await wait(600); const slow = await taskNow(); await pad({}); await wait(200);
+  near(slow.intent[0], -0.45 * Math.SQRT1_2, 1e-6, 'part-way up-left: 45 % speed, x'); near(slow.intent[1], 0.45 * Math.SQRT1_2, 1e-6, '… and y');
+  // the right stick does not turn the craft while the stick is the intent
+  await pad({ rx: 1 }); await wait(300); await pad({}); await wait(100);
+  eq((await pose()).yaw, p0.yaw, 'the right stick turns nothing in Decoder Pilot');
+  await shot('31-controller-pilot');
+  await press('b'); await wait(250);
+  eq(await attr('journey', 'data-context'), 'explore', 'B gives the stick back to the craft'); assert(/sticks fly your craft again/.test(await txt('notice')), 'and says so');
+  // the controls, opened and closed from the controller; the table is on screen
+  await press('rs'); await wait(300);
+  assert(await has('panel-controls') && await has('pad-help'), 'pressing the right stick shows the controls');
+  eq(await attr('pad-help', 'data-connected'), '1', 'with the controller’s name'); assert(/Xbox Wireless Controller/.test(await txt('pad-status')), 'as the browser gave it, without the vendor numbers');
+  const helpTop = await page.evaluate(() => { const h = document.querySelector('[data-testid="pad-help"]').getBoundingClientRect(), p = document.querySelector('[data-testid="panel-controls"]').getBoundingClientRect(); return { top: h.top - p.top, inside: h.top < p.bottom - 80 }; });
+  assert(helpTop.inside, 'the controller’s buttons are listed where they can be read without scrolling');
+  const sc0 = await page.evaluate(() => document.querySelector('.j-panel').scrollTop); await pad({ ry: 1 }); await wait(400); await pad({}); await wait(100);
+  assert((await page.evaluate(() => document.querySelector('.j-panel').scrollTop)) > sc0 + 40, 'the right stick scrolls the open panel');
+  await shot('31-controller-help');
+  await press('b'); await wait(200); assert(!(await has('panel-controls')), 'B closes it');
+  // out to the whole brain by HOLDING View; a tap would have gone to the other place
+  await press('view'); await settle(); eq((await J()).station, 'circuit', 'a tap of View: back to the circuit');
+  await pad({ buttons: { [BTN.view]: 1 } }); await wait(950); await pad({});
+  await page.waitForSelector(`${T('journey')}[data-place="brain"]`, { timeout: 20000 }); await wait(500);
+  eq((await J()).station, 'circuit', 'holding View left for the brain — and did not also switch place inside the block');
+  await pad({ rx: 1 }); await wait(400); await pad({}); await wait(200);
+  await shot('31-controller-brain');
+  await press('a');
+  await page.waitForSelector(`${T('journey')}[data-place="cortex"]`, { timeout: 20000 }); await settle();
+  eq(await attr('journey', 'data-pad'), '1', 'A went back in, and the centre mark is the aim on arrival');
+  await unplug(); await wait(300);
+  assert(/controller is gone/i.test(await txt('notice')), 'unplugging it is said, and');
+  const s = await padState(); eq(JSON.stringify(s.pad), JSON.stringify({ fwd: 0, right: 0, up: 0, lookX: 0, lookY: 0, brake: false }), 'nothing is left held');
+  const k0 = await pose(); await worldFocus(); await hold('KeyW', 300); await wait(300);
+  assert(dist((await pose()).pos, k0.pos) > 15, 'the keys fly as before');
+  return `stick right → intent [1,0], cursor +${(c1.cursor[0] - c0.cursor[0]).toFixed(2)}; part-way → 45 %; craft still; View tap/hold told apart; back in with A`;
+});
+
+await step('32 a narrow, tall window (a side pane): a place the craft is sent to is reached even when the best viewpoint lies outside the block; turning throws nothing; the controller’s buttons are listed first', async () => {
+  const errorsBefore = consoleErrors.length;
+  await page.setViewportSize({ width: 721, height: 1324 }); await wait(500);
+  await page.selectOption(T('goto'), 'circuit'); await settle();
+  await pad({}); await wait(250); await pad({ ly: -0.4 }); await wait(80); await pad({}); await wait(120);
+  // where the array would best be seen from at this shape of window is outside the block: the craft goes to the nearest place inside, and ARRIVES
+  await press('view');
+  await page.waitForFunction(() => !window.__world.controller.transitioning, null, { timeout: 8000 });
+  eq((await J()).station, 'array', 'View went to the array'); eq(await attr('journey', 'data-travelling'), '0', 'and the craft has arrived (it is no longer flying itself)');
+  const at = await pose(), box = await page.evaluate(() => window.__world.controller.bounds);
+  assert([0, 1, 2].every((k) => at.pos[k] >= box.min[k] - 1e-6 && at.pos[k] <= box.max[k] + 1e-6), 'inside the block');
+  await wait(400); assert(dist((await pose()).pos, at.pos) < 1e-6, 'and at rest there');
+  assert(/sticks fly your craft/.test(await txt('owner')), 'the mode line no longer says it is on its way');
+  // turning and looking with the gauge hidden or shown: frames keep coming and nothing is thrown
+  const f0 = await page.evaluate(() => window.__world.rt.frames);
+  await pad({ rx: 0.8, ry: -0.5 }); await wait(500); await pad({ rx: -0.8, ry: 0.5 }); await wait(500); await pad({}); await wait(150);
+  assert((await page.evaluate(() => window.__world.rt.frames)) > f0 + 20, 'the scene kept drawing while turning');
+  await page.setViewportSize({ width: 900, height: 620 }); await wait(400);
+  await pad({ rx: 0.8, ry: -0.5 }); await wait(400); await pad({}); await wait(150);
+  await page.setViewportSize({ width: 721, height: 1324 }); await wait(400);
+  const thrown = consoleErrors.slice(errorsBefore).filter((e) => !/pointer ?lock|PointerLock|WrongDocumentError|SecurityError/i.test(e));
+  eq(thrown.join(' | '), '', 'no error was thrown at either size');
+  // the controls, at this width: the controller's table is on screen without scrolling
+  await press('rs'); await wait(300);
+  const vis = await page.evaluate(() => { const h = document.querySelector('[data-testid="pad-help"]')?.getBoundingClientRect(); return h ? { top: h.top, left: h.left, right: h.right, w: innerWidth, hgt: innerHeight } : null; });
+  assert(vis && vis.top > 0 && vis.top < vis.hgt * 0.3 && vis.left >= 0 && vis.right <= vis.w + 0.5, 'the controller’s buttons are at the top of the panel, on screen');
+  await shot('32-controller-narrow');
+  await press('b'); await wait(200);
+  await unplug(); await wait(250);
+  await page.setViewportSize({ width: 1440, height: 900 }); await wait(300);
+  await page.selectOption(T('goto'), 'circuit'); await settle();
+  return `721 × 1324: arrived at the array inside the block (${at.pos.map((v) => v.toFixed(0)).join(', ')}), at rest; no errors while turning at 721 × 1324 and 900 × 620`;
 });
 
 const env = await page.evaluate(() => { const c = document.createElement('canvas'), gl = c.getContext('webgl2'), dbg = gl?.getExtension('WEBGL_debug_renderer_info'); return { ua: navigator.userAgent, gpu: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : 'unknown', dpr: devicePixelRatio, size: `${innerWidth} × ${innerHeight}` }; });

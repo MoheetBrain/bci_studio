@@ -19,6 +19,10 @@
 //   · nothing the camera does is a jump that an interruption could leave half-done: the camera always eases from where
 //     it IS towards where it should be, and an interrupted craft journey simply stops where the craft is.
 //
+// A game controller (`setPad`, once a frame, by whoever reads it) is one more way of doing the same things and obeys the
+// same rules: its sticks are movement keys and a look, its select button is a click at the centre mark. It is never a
+// second player: what it asks is added to what the keys ask.
+//
 // Who owns the keyboard (`strictOwnership`): the world's shortcuts act only while the keyboard focus is on the page
 // itself or on the world's own view. A slider, field, list or button that has the focus keeps every key for itself, as
 // controls do; pressing on the scene (or Escape) gives the focus back to the world.
@@ -27,6 +31,7 @@ import {
   NO_INPUT, SPEEDS_UM_S, applyLook, boomPose, boomPull, changeSpeedLevel, ease, easeAngle, focusOrbit, lookAt, lookDir, newFlight, nearSurface, orbitBy, orbitPose, pick, pickBody,
   rightDir, smoothDamp, stepFlight, viewRay, type BodyHit, type Boom, type FlightInput, type FlightState, type Orbit, type PickBody, type Pickable, type V3,
 } from './flight';
+import { PAD_PITCH_RAD_S, PAD_YAW_RAD_S, pilotIntent } from './gamepad';
 
 export type Mode = 'fly' | 'orbit';
 export type InputContext = 'explore' | 'pilot';
@@ -38,7 +43,12 @@ export interface ControllerView {
   viewKind: ViewKind;
   /** The craft is travelling by itself to a place the player asked for. */
   travelling: boolean;
+  /** A game controller is what points: the aim is the centre mark, as with a captured mouse. */
+  pad: boolean;
 }
+/** What a game controller asks for at one moment: movement and turning as −1…1, and whether "brake / precise" is held. */
+export interface PadInput { fwd: number; right: number; up: number; lookX: number; lookY: number; brake: boolean }
+const NO_PAD: PadInput = { fwd: 0, right: 0, up: 0, lookX: 0, lookY: 0, brake: false };
 
 const FOV = (58 * Math.PI) / 180;
 const BOUND = 760;        // by default the rig cannot leave a cube of this half-size (µm) around the scene
@@ -51,6 +61,8 @@ export function focusIsElsewhere(target?: EventTarget | null): boolean {
   return !(el instanceof Element && el.closest('[data-world-view]'));
 }
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+/** The "pointer" that holds a handle when a game controller's button does. */
+const PAD_POINTER = -7;
 
 export class FlightController {
   s: FlightState = newFlight([0, 0, 300]);
@@ -114,6 +126,12 @@ export class FlightController {
   private autoTime = 0.6;
   /** Where the pointer is over the view (x, y in −1…1, y up), or null. */
   pointer: [number, number] | null = null;
+  /** What a game controller is asking for now (all zero when none is in use). */
+  pad: PadInput = { ...NO_PAD };
+  /** The controller was the last thing used to point: the aim is the centre mark until the pointer moves over the view. */
+  padAim = false;
+  private padMoving = false;
+  private lastClient: [number, number] | null = null;
   /** Dragging a manipulation handle: begin (true = taken), then the aim ray every time it changes, then the end. */
   onManip: { start: (hit: BodyHit) => boolean; move: (o: V3, d: V3) => void; end: () => void; cancel?: () => void } | null = null;
 
@@ -166,13 +184,14 @@ export class FlightController {
     this.off = [];
     if (this.dom && document.pointerLockElement === this.dom) document.exitPointerLock();
     this.dom = null; this.clearHeld(); this.captured = false; this.pointer = null; this.manip = null;
+    this.pad = { ...NO_PAD }; this.padAim = false; this.padMoving = false;
   }
 
   // ── state the UI shows ──────────────────────────────────────────────────────────────────────────────────────
   view(): ControllerView {
     return {
       mode: this.mode, captured: this.captured, context: this.context, speedLevel: this.s.speedLevel, canReturn: this.embodied ? this.mode === 'orbit' : !!this.saved, orbitLabel: this.orbitLabel,
-      cutaway: this.cutaway, moving: this.held.size > 0 && this.context === 'explore', viewKind: this.viewKind, travelling: !!this.auto,
+      cutaway: this.cutaway, moving: this.steering && this.context === 'explore', viewKind: this.viewKind, travelling: !!this.auto, pad: this.padAim,
     };
   }
   private push(): void {
@@ -244,17 +263,55 @@ export class FlightController {
   clearHeld(): void { if (this.held.size) { this.held.clear(); this.push(); } this.drag = null; }
   setContext(c: InputContext): void { if (c !== this.context) { this.context = c; this.clearHeld(); this.s.vel = [0, 0, 0]; this.push(); } }
   setKeys(keys: Record<Action, string>): void { this.keys = keys; this.clearHeld(); }
-  /** In the Pilot context: what the movement keys ask of the toy (x right, y up, each −1…1) and whether "precise" is held. */
+  /**
+   * In the Pilot context: what the movement keys — or, when none is held, a controller's left stick — ask of the toy
+   * (x right, y up, each −1…1) and whether it is the slow, "precise" intent.
+   */
   pilotAxes(): { x: number; y: number; slow: boolean } {
     if (this.context !== 'pilot') return { x: 0, y: 0, slow: false };
-    const h = this.held;
-    return { x: (h.has('right') ? 1 : 0) - (h.has('left') ? 1 : 0), y: (h.has('forward') || h.has('up') ? 1 : 0) - (h.has('back') || h.has('down') ? 1 : 0), slow: h.has('brake') };
+    const h = this.held, x = (h.has('right') ? 1 : 0) - (h.has('left') ? 1 : 0), y = (h.has('forward') || h.has('up') ? 1 : 0) - (h.has('back') || h.has('down') ? 1 : 0);
+    if (x || y) return { x, y, slow: h.has('brake') };
+    return pilotIntent([this.pad.right, this.pad.fwd], this.pad.brake || h.has('brake'));
   }
   private flightInput(): FlightInput {
     if (this.context !== 'explore' || this.mode !== 'fly') return NO_INPUT;
-    const h = this.held;
-    return { forward: (h.has('forward') ? 1 : 0) - (h.has('back') ? 1 : 0), right: (h.has('right') ? 1 : 0) - (h.has('left') ? 1 : 0), up: (h.has('up') ? 1 : 0) - (h.has('down') ? 1 : 0), brake: h.has('brake') };
+    const h = this.held, p = this.pad, c = (v: number) => Math.max(-1, Math.min(1, v));
+    return {
+      forward: c((h.has('forward') ? 1 : 0) - (h.has('back') ? 1 : 0) + p.fwd), right: c((h.has('right') ? 1 : 0) - (h.has('left') ? 1 : 0) + p.right),
+      up: c((h.has('up') ? 1 : 0) - (h.has('down') ? 1 : 0) + p.up), brake: h.has('brake') || p.brake,
+    };
   }
+  /** The player is asking the craft to move (a held movement key, or a controller's stick or trigger). */
+  get steering(): boolean { return this.held.size > 0 || this.padMoving; }
+
+  // ── a game controller ───────────────────────────────────────────────────────────────────────────────────────
+  /**
+   * What the controller asks for now; null when there is none, it is at rest in another place, or the page is hidden.
+   * Taking the stick is taking a movement key: it ends a journey the craft was making by itself, and leaves Inspect.
+   */
+  setPad(p: PadInput | null): void {
+    const q = p ?? NO_PAD, was = this.padAim;
+    this.pad = { fwd: q.fwd, right: q.right, up: q.up, lookX: q.lookX, lookY: q.lookY, brake: q.brake };
+    // while inspecting, the triggers move the camera nearer and further; only the stick flies away
+    const moving = q.fwd !== 0 || q.right !== 0 || (q.up !== 0 && this.mode === 'fly');
+    if (moving && !this.padMoving) this.interrupt();
+    if (moving || q.lookX !== 0 || q.lookY !== 0 || q.up !== 0) this.padAim = true;
+    if (moving !== this.padMoving || was !== this.padAim) { this.padMoving = moving; this.push(); }
+  }
+  /** The controller pointed or pressed something: the centre mark is the aim from now on. */
+  aimWithPad(): void { if (!this.padAim) { this.padAim = true; this.push(); } }
+  /** The controller's select button went down: take a handle that is under the centre mark, or else select what is there. */
+  aimDown(): void {
+    this.aimWithPad();
+    if (this.manip) return;
+    const hit = this.hitAt(0, 0);
+    if (hit?.kind === 'handle' && this.onManip?.start(hit)) { this.manip = { id: PAD_POINTER }; return; }
+    this.onPick?.(hit);
+  }
+  /** …and was let go: a handle that it was holding is put down where it is. */
+  aimUp(): void { if (this.manip?.id === PAD_POINTER) this.endManip(); }
+  /** One step faster or slower. */
+  changeSpeed(by: number): void { changeSpeedLevel(this.s, by); this.push(); }
 
   // ── mouse ───────────────────────────────────────────────────────────────────────────────────────────────────
   requestCapture(): void {
@@ -288,15 +345,24 @@ export class FlightController {
       return;
     }
     if (this.dom) {
-      const [x, y] = this.ndc(e), hit = this.hitAt(x, y);
-      this.pointer = [x, y];
+      const [x, y] = this.ndc(e);
+      this.pointer = [x, y]; this.lastClient = [e.clientX, e.clientY]; this.pointerAims();
+      const hit = this.hitAt(x, y);
       if (hit?.kind === 'handle' && this.onManip?.start(hit)) { this.manip = { id: e.pointerId }; try { this.dom.setPointerCapture(e.pointerId); } catch { /* gone */ } return; }
     }
     this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
     try { this.dom?.setPointerCapture(e.pointerId); } catch { /* the pointer is already gone */ }
   }
+  /** The pointer is what points again (it moved or pressed over the view). */
+  private pointerAims(): void { if (this.padAim && !this.captured) { this.padAim = false; this.push(); } }
   private pointerMove(e: PointerEvent): void {
-    if (this.dom && !this.captured) this.pointer = this.ndc(e);
+    if (this.dom && !this.captured) {
+      this.pointer = this.ndc(e);
+      // only a pointer that really moved takes the aim back from a controller (a browser also sends a "move" when the page under a resting pointer changes)
+      const was = this.lastClient;
+      this.lastClient = [e.clientX, e.clientY];
+      if (was && (was[0] !== e.clientX || was[1] !== e.clientY)) this.pointerAims();
+    }
     if (this.manip) { if (!this.captured && this.pointer) { const r = this.rayAt(this.pointer[0], this.pointer[1]); this.onManip?.move(r.o, r.d); } return; }
     const d = this.drag;
     if (!d || d.id !== e.pointerId || this.captured) return;
@@ -343,8 +409,10 @@ export class FlightController {
   // ── aiming ──────────────────────────────────────────────────────────────────────────────────────────────────
   /** The ray through a point of the view (x, y in −1…1; 0, 0 is the reticle), from the camera. */
   rayAt(x: number, y: number): { o: V3; d: V3 } { const c = this.camPose(); return { o: [c.pos[0], c.pos[1], c.pos[2]], d: viewRay(c.yaw, c.pitch, this.fovY, this.aspect, x, y) }; }
-  /** The ray the player is aiming along: through the pointer, or through the reticle while the mouse is captured. Null when the pointer is elsewhere. */
-  aim(): { o: V3; d: V3 } | null { if (this.captured) return this.rayAt(0, 0); return this.pointer ? this.rayAt(this.pointer[0], this.pointer[1]) : null; }
+  /** Where in the view the player is pointing (x, y in −1…1): the centre mark while the mouse is captured or a controller points, else the pointer. Null when the pointer is elsewhere. */
+  aimPoint(): [number, number] | null { return this.captured || this.padAim ? [0, 0] : this.pointer; }
+  /** The ray the player is aiming along (see `aimPoint`). */
+  aim(): { o: V3; d: V3 } | null { const p = this.aimPoint(); return p ? this.rayAt(p[0], p[1]) : null; }
   /** How far, as an angle, a ray may pass a thin thing and still pick it: about five pixels. */
   get slack(): number { return (5 * 2 * Math.tan(this.fovY / 2)) / Math.max(200, this.viewHeightPx); }
   /** What is under a point of the view. */
@@ -394,13 +462,15 @@ export class FlightController {
     if (this.embodied) {
       this.release(); this.clearHeld();
       if (this.mode === 'orbit') { this.mode = 'fly'; this.orbit = null; this.orbitLabel = ''; this.settle(0.4); }
-      if (this.reducedMotion) { this.setPose(p); this.snapCamera(); this.auto = null; }
+      if (this.reducedMotion) { this.setPose(p); this.clamp(); this.snapCamera(); this.auto = null; }
       else {
         // it sets off from the speed it has (so a new destination given on the way is taken up without a jolt), and a longer way takes longer
-        const d = Math.hypot(p.pos[0] - this.s.pos[0], p.pos[1] - this.s.pos[1], p.pos[2] - this.s.pos[2]);
+        // a place outside the block cannot be reached (a narrow window asks for a viewpoint far back): go to the nearest place inside it, and arrive
+        const to = [0, 1, 2].map((a) => Math.max(this.bounds.min[a], Math.min(this.bounds.max[a], p.pos[a]))) as V3;
+        const d = Math.hypot(to[0] - this.s.pos[0], to[1] - this.s.pos[1], to[2] - this.s.pos[2]);
         if (!this.auto) this.autoVel = [this.s.vel[0], this.s.vel[1], this.s.vel[2], 0, 0];
         this.autoTime = Math.max(0.45, Math.min(1.15, 0.4 + d / 1500));
-        this.auto = { pos: [p.pos[0], p.pos[1], p.pos[2]], yaw: p.yaw, pitch: p.pitch };
+        this.auto = { pos: to, yaw: p.yaw, pitch: p.pitch };
       }
       this.push();
       return;
@@ -476,6 +546,18 @@ export class FlightController {
       stepFlight(s, this.flightInput(), dt);
     }
     this.clamp();
+    // a controller's right stick turns the craft (in Inspect: the camera, round what it looks at); its triggers move the inspecting camera in and out
+    const pd = this.pad;
+    if (pd.lookX !== 0 || pd.lookY !== 0 || pd.up !== 0) {
+      const k = (pd.brake ? 0.4 : 1) * this.lookScale * dt;
+      if (this.mode === 'orbit' && this.orbit) {
+        orbitBy(this.orbit, -pd.lookX * PAD_YAW_RAD_S * k, pd.lookY * PAD_PITCH_RAD_S * k, 1);
+        if (pd.up !== 0) this.orbit.dist = Math.max(18, Math.min(2200, this.orbit.dist * Math.exp(-pd.up * 1.5 * dt)));
+      } else if (this.context === 'explore' && (pd.lookX !== 0 || pd.lookY !== 0)) {
+        if (this.auto) { this.auto = null; this.push(); }
+        applyLook(s, pd.lookX * PAD_YAW_RAD_S * k, -pd.lookY * PAD_PITCH_RAD_S * k, 1);
+      }
+    }
     // 2 · the craft's attitude: towards the aim, a little into its own movement
     const sp = SPEEDS_UM_S[s.speedLevel] || 1, f = lookDir(s.yaw, 0), r = rightDir(s.yaw);
     const fwd = (s.vel[0] * f[0] + s.vel[2] * f[2]) / sp, side = (s.vel[0] * r[0] + s.vel[2] * r[2]) / sp;
@@ -507,7 +589,7 @@ export class FlightController {
     this.camOff = Math.hypot(this.cam.pos[0] - want.pos[0], this.cam.pos[1] - want.pos[1], this.cam.pos[2] - want.pos[2]);
     const near = nearSurface(this.cam.pos, this.spheres, CUTAWAY_UM);
     if (near !== this.cutaway) { this.cutaway = near; this.push(); }
-    if (this.manip && this.captured) { const ray = this.rayAt(0, 0); this.onManip?.move(ray.o, ray.d); }
+    if (this.manip && (this.captured || this.manip.id === PAD_POINTER)) { const ray = this.rayAt(0, 0); this.onManip?.move(ray.o, ray.d); }
   }
 }
 

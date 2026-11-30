@@ -7,8 +7,9 @@ that the studio stays in this repository. One engineering agent; no sub-agents o
 ## 00 · Embodied exploration — 2026-11-25/26 (read this first)
 
 Branch `feature/neuroverse-embodied`, cut from `feature/neuroverse-world` @ `3786e0d` (which is pushed and has pull
-request #2 open against `feature/bci-experiment`). **This branch is committed locally and NOT pushed; nothing merged,
-published or deployed.** One engineering agent; no sub-agents, no second model, no paid or generative service, no new
+request #2 open against `feature/bci-experiment`). **The embodied build (`058cad6`) was pushed on 2026-11-26 at the
+owner's request and has pull request #3 open against `feature/neuroverse-world`; nothing merged, published or
+deployed.** One engineering agent; no sub-agents, no second model, no paid or generative service, no new
 dependency. Record: `docs/EMBODIED.md`. Evidence: `docs/evidence/world/`.
 
 What changed, in one paragraph: inside the tissue the player is a small craft with its own position and aim; the
@@ -18,8 +19,17 @@ only). The fixed probe is replaced by two recording contacts, P1 and P2, that th
 their positions are part of the experiment's state, with undo/redo, a baseline that includes them, and a versioned
 save that reads the previous format.
 
+**Added 2026-11-26, at the owner's request: a game controller** (`docs/EMBODIED.md` §3b). Sticks fly and look, a
+centre mark is the aim, the buttons press the world's own actions, and in Decoder Pilot the left stick is the intent.
+Checked with a simulated controller report (10 unit tests, browser steps 29–32); on hardware there is one report:
+the owner connected a controller in the app's browser pane on 2026-11-26 and said it works. It came after the push of `058cad6`; `git log` and `git status` say whether it has been committed and
+pushed since.
+
 Things to know before touching it:
 
+- **A controller is not a second input path into anything.** `journey/pad.ts` may call `controller.setPad`,
+  `controller.aimDown` / `aimUp`, `controller.act(...)` and the journey's own actions — nothing else. If you add a
+  button, add its row to `PAD_HELP` in `gamepad.ts` (a unit test fails if a button of the layout has no stated use).
 - **Navigation is not an input to anything.** The craft's and the camera's poses live in the controller and are
   saved apart from the experiment (`model/saved.ts`). A recording is a function of the run's spike times, the
   contact's position, the seed and the contact's number — keep it that way.

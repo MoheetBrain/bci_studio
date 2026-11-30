@@ -28,7 +28,7 @@ npm run preview      # http://127.0.0.1:5181  (also serves the search service)
 npm run check        # typecheck + 150 unit tests + the three model-versus-RTL checks
 npm run test:e2e     # production build, then the 27-step walkthrough in headless Chrome (also captures the screens)
 npm run test:e2e:experiment   # production build, then the 17-step acceptance test of the BCI experiment
-npm run test:e2e:world        # production build, then the 28-step test of the world (#/world)
+npm run test:e2e:world        # production build, then the 32-step test of the world (#/world)
 npm run test:e2e:neuroverse   # production build, then the 29-step test of the three prototype toys (#/world/dev)
 node tests/e2e/perf.mjs      # opens a visible Chrome window for ~40 s; writes docs/evidence/performance.txt
 node tests/e2e/capture-looks.mjs && node tests/e2e/compare.mjs   # same-camera look captures + before/after sheets (dev server running)
@@ -48,6 +48,10 @@ gyrus and you are flying a small research craft through a block of **illustrativ
 - **fly** it with W A S D and E Q, drag to look (L for mouse look), Shift to brake; the camera follows the craft, or
   V looks out of it; F inspects the selection while the craft waits, R returns to it, M shows the whole block; Space
   pauses the model, never the craft;
+- or fly it with a **game controller**: left stick flies, right stick looks, the triggers go up and down, A selects
+  what the centre mark is on, B goes back; press the right stick for every button. (Press any button first — a
+  browser shows a controller to a page only after that. The automated checks use a simulated controller; the owner
+  reports that a real one works.)
 - **point** at anything — any branch lights its whole neuron and says what it is. One neuron is a real one: a
   reconstructed human cell from the H01 release (CC BY 4.0), shown as structure with no model attached; the rest are
   generated shapes, and the context cells say they have no model;

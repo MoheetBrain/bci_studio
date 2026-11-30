@@ -12,6 +12,8 @@
 //   Inspect         the camera has left the craft to look at one thing; a drag orbits; the first movement key flies again;
 //   Decoder Pilot   the movement keys are the intended velocity of the decoder task; the craft holds still;
 //   a control       a slider, list or field that has the keyboard focus keeps the keys until Escape or a click on the scene.
+// A game controller is one more way of doing the same things (pad.ts): its sticks are the movement keys and a look, its
+// select button a click at the centre mark, its back button Escape. In Decoder Pilot its left stick is the intent.
 // Holding a contact ready to place is not a mode of the keys: the craft still flies; the next click puts the contact down.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAtlas } from '../../atlas/atlasStore';
@@ -30,6 +32,7 @@ import { setTaskPaused, startTask, taskFrame, taskStep, useTask } from './decode
 import { EXEMPLAR_ID, useExemplar } from './exemplar';
 import { Hud, hud, labelOf, type HudActions } from './Hud';
 import { flushSaved, savedReveal, useJourney } from './journeyStore';
+import { padNames, startPad } from './pad';
 import './journey.css';
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -41,7 +44,7 @@ export default function Journey() {
   const ctl = useWorld((s) => s.ctl), reduced = useWorld((s) => s.reducedMotion), reveal = useWorld((s) => s.reveal);
   const atlas = useAtlas((s) => s.status), tool = useLab((s) => s.tool);
   const [preload, setPreload] = useState(false), [veil, setVeil] = useState<'none' | 'in' | 'hold'>('none'), [studio, setStudio] = useState(false);
-  const view = useRef<HTMLDivElement | null>(null), busy = useRef(false);
+  const view = useRef<HTMLDivElement | null>(null), busy = useRef(false), back = useRef<() => void>(() => undefined);
   const dragLooks = useJourney((s) => s.dragLooks), lookScale = useJourney((s) => s.lookScale);
 
   // build the tissue once the brain is on screen, so that going in does not stall on it
@@ -118,10 +121,11 @@ export default function Journey() {
   }, [select, putDown]);
 
   // ── which model runs ───────────────────────────────────────────────────────────────────────────────────────────
-  const releasePilot = useCallback(() => { if (controller.context === 'pilot') { controller.setContext('explore'); useWorld.getState().say('Explore: the keys fly your craft again.'); } }, []);
+  const releasePilot = useCallback(() => { if (controller.context === 'pilot') { controller.setContext('explore'); useWorld.getState().say(padNames() ? 'Explore: the sticks fly your craft again.' : 'Explore: the keys fly your craft again.'); } }, []);
   const pilot = useCallback(() => {
     const j = useJourney.getState();
-    if (j.station !== 'array') { useWorld.getState().say('The decoder task runs at the electrode array. Use “Go to → The electrode array” first.'); return; }
+    const pad = padNames();
+    if (j.station !== 'array') { useWorld.getState().say(pad ? `The decoder task runs at the electrode array. Press ${pad.view} to go there first.` : 'The decoder task runs at the electrode array. Use “Go to → The electrode array” first.'); return; }
     if (controller.context === 'pilot') { releasePilot(); return; }
     if (useTask.getState().status !== 'ready' || !useTask.getState().info?.calibration) { useWorld.getState().say('The decoders are still being fitted — a moment.'); return; }
     const el = view.current, r = el?.getBoundingClientRect(), covered = r ? Math.min(0.42, 300 / Math.max(1, r.width)) : 0.2;
@@ -130,7 +134,7 @@ export default function Journey() {
     controller.setContext('pilot');
     setTaskPaused(false);
     el?.focus({ preventScroll: true });
-    useWorld.getState().say('Decoder Pilot: the movement keys are now your intended velocity. Your craft holds still. Esc or P gives the keys back.');
+    useWorld.getState().say(pad ? `Decoder Pilot: the left stick is now your intended velocity (pushed part-way, it is the slow intent). Your craft holds still. ${pad.east} or ${pad.menu} gives it back.` : 'Decoder Pilot: the movement keys are now your intended velocity. Your craft holds still. Esc or P gives the keys back.');
   }, [releasePilot]);
   const goStation = useCallback((s: 'circuit' | 'array') => {
     const j = useJourney.getState();
@@ -148,7 +152,8 @@ export default function Journey() {
     if (controller.mode === 'orbit') controller.returnToFlight();
     l.setTool(id);
     view.current?.focus({ preventScroll: true });
-    w.say(`${id} is in hand. Aim at a place and click to put it down — it snaps to just outside whatever you aim at. Esc puts it away.`);
+    const pad = padNames();
+    w.say(pad ? `${id} is in hand. Put the centre mark on a place and press ${pad.south} to put it down — it snaps to just outside whatever you aim at. ${pad.east} puts it away.` : `${id} is in hand. Aim at a place and click to put it down — it snaps to just outside whatever you aim at. Esc puts it away.`);
   }, [releasePilot]);
 
   // ── the frame: exactly one model advances ──────────────────────────────────────────────────────────────────────
@@ -171,7 +176,7 @@ export default function Journey() {
       // the route's "explore" step: the player has really flown the craft
       if (!j.beats.explore) {
         const p = controller.s.pos;
-        if (last && controller.held.size > 0 && controller.context === 'explore' && !controller.auto) flown += Math.hypot(p[0] - last[0], p[1] - last[1], p[2] - last[2]);
+        if (last && controller.steering && controller.context === 'explore' && !controller.auto) flown += Math.hypot(p[0] - last[0], p[1] - last[1], p[2] - last[2]);
         last = [p[0], p[1], p[2]];
         if (flown > 40) j.tick('explore');
       }
@@ -214,8 +219,8 @@ export default function Journey() {
     A.context = pilot;
     A.view = () => { const v = controller.viewKind === 'third' ? 'first' : 'third'; controller.setView(v); useJourney.getState().set({ viewKind: v }); useWorld.getState().say(v === 'first' ? 'First person: you are looking out of the craft. It is in the same place, aimed the same way.' : 'Third person: the camera follows your craft.'); };
     A.tool = () => { const l = useLab.getState(), sel = useWorld.getState().selected; takeTool(l.tool ? null : !l.lab.contacts.P1 ? 'P1' : !l.lab.contacts.P2 ? 'P2' : sel?.kind === 'site' && isContactId(sel.id) ? sel.id : 'P1'); };
-    const esc = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || controller.captureKey) return;
+    // one step back — what Escape does, and a controller's back button
+    const stepBack = () => {
       const w = useWorld.getState(), j = useJourney.getState(), l = useLab.getState();
       // from the most momentary thing to the most lasting: a drag in progress, a contact in hand, the captured mouse…
       if (controller.manipulating) { controller.cancelManip(); w.say('Move cancelled: the contact is back where it was.'); return; }
@@ -231,6 +236,8 @@ export default function Journey() {
       if (w.reveal === 'isolate') { useWorld.setState({ reveal: 'explore' }); return; }
       if (w.selected) w.select(null);
     };
+    back.current = stepBack;
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !controller.captureKey) stepBack(); };
     // on the whole brain: Enter goes in, the arrow keys turn it, + and − move closer and away, 0 is the opening view
     const enter = (e: KeyboardEvent) => {
       if (useJourney.getState().place !== 'brain' || focusIsElsewhere(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -256,6 +263,21 @@ export default function Journey() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pilot, releasePilot, takeTool]);
   useEffect(() => { useJourney.setState({ owner: ctl.context === 'pilot' ? 'pilot' : focusIsElsewhere() ? 'interface' : 'observer' }); }, [ctl.context]);
+
+  // ── a game controller: the same actions, from its sticks and buttons ───────────────────────────────────────────
+  useEffect(() => startPad({
+    place: () => useJourney.getState().place,
+    goIn: () => { const j = useJourney.getState(); if (j.resume && j.visited) act.current.resume(); else act.current.enter(); },
+    fromSurface: () => act.current.enter(),
+    leave: () => act.current.leave(),
+    back: () => back.current(),
+    otherStation: () => act.current.goStation(useJourney.getState().station === 'circuit' ? 'array' : 'circuit'),
+    pilot: () => act.current.pilot(),
+    takeTool: (id) => act.current.takeTool(id),
+    accept: () => { const j = useJourney.getState(); if (j.place !== 'cortex' || j.station !== 'array' || j.declared) return false; j.set({ declared: true }); return true; },
+    say: (text) => useWorld.getState().say(text),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), []);
 
   // ── going in and coming back out ───────────────────────────────────────────────────────────────────────────────
   const enter = useCallback(async (resume = false) => {
@@ -325,9 +347,9 @@ export default function Journey() {
   const mode = ctl.context === 'pilot' ? 'pilot' : ctl.mode === 'orbit' ? 'inspect' : 'explore';
   return (
     <div className={`journey place-${place}${ctl.captured ? ' captured' : ''}${tool ? ' placing' : ''}`} data-testid="journey" data-place={place} data-station={station} data-level={level} data-mode={ctl.mode} data-context={ctl.context} data-captured={ctl.captured ? '1' : '0'}
-      data-input={mode} data-view={ctl.viewKind} data-travelling={ctl.travelling ? '1' : '0'} data-tool={tool ?? ''} data-reveal={reveal} onMouseDown={keepKeys} onClick={() => studio && setStudio(false)}>
+      data-input={mode} data-pad={ctl.pad ? '1' : '0'} data-view={ctl.viewKind} data-travelling={ctl.travelling ? '1' : '0'} data-tool={tool ?? ''} data-reveal={reveal} onMouseDown={keepKeys} onClick={() => studio && setStudio(false)}>
       <div className="jc-layer" aria-hidden={!inCortex}>
-        <div ref={view} className="jc-view" data-world-view tabIndex={inCortex ? 0 : -1} role="application" aria-label="The tissue. W A S D and E Q fly your craft, drag to look, click to select, Space pauses the model. The “Go to” list selects any cell, contact or electrode without the pointer." data-testid="world-view">
+        <div ref={view} className="jc-view" data-world-view tabIndex={inCortex ? 0 : -1} role="application" aria-label="The tissue. W A S D and E Q fly your craft, drag to look, click to select, Space pauses the model. A game controller works too: left stick flies, right stick looks. The “Go to” list selects any cell, contact or electrode without the pointer." data-testid="world-view">
           {preload && <CortexStage active={inCortex || place === 'entering'} />}
         </div>
         <div className="jc-vignette" aria-hidden="true" />

@@ -7,6 +7,7 @@ import { useShell, type Workspace } from '../../shell/shellStore';
 import { ACTIONS, DEFAULT_KEYS, keyName, rebind, saveKeys, type Action } from '../bindings';
 import { controller } from '../controller';
 import { SPEEDS_UM_S, changeSpeedLevel } from '../flight';
+import { BUTTON_NAME, PAD_HELP, controlName } from '../gamepad';
 import { MANIFEST } from '../manifest';
 import { workshopCircuit } from '../model/circuits';
 import { CONTACT_IDS, contributions, labChanges, type ContactId } from '../model/journey';
@@ -22,6 +23,7 @@ import { DECODER_NAME, DecoderPicker, LevelSwitch } from './Dock';
 import { task, useTask } from './decoderTask';
 import { EXEMPLAR_ID, useExemplar } from './exemplar';
 import { BEATS, nextBeat, useJourney, type BeatId } from './journeyStore';
+import { usePad } from './pad';
 
 const f1 = (v: number) => v.toFixed(1).replace('-', '−');
 const f0 = (v: number) => v.toFixed(0).replace('-', '−');
@@ -56,13 +58,13 @@ function Where({ act }: { act: HudActions }) {
 /** One line: which model is running, at what model time and how slowed down. */
 function Running() {
   const place = useJourney((s) => s.place), station = useJourney((s) => s.station), owner = useJourney((s) => s.owner);
-  const lab = useLab(), st = useTask(), ctx = useWorld((s) => s.ctl.context);
+  const lab = useLab(), st = useTask(), ctx = useWorld((s) => s.ctl.context), padInUse = useWorld((s) => s.ctl.pad);
   if (place !== 'cortex') return null;
   const circuit = station === 'circuit', paused = circuit ? lab.paused : st.paused;
   const text = circuit
     ? <>Five-cell circuit · replaying two input events · <b>{lab.tMs.toFixed(1)} ms</b> of 60 · slow motion ×{slowFactor(lab.speed)} · step {lab.lab.history.length}</>
     : st.status !== 'ready' ? <>Decoder task · {st.status === 'calibrating' ? `calibrating (${st.progress?.what ?? '…'})` : st.status}</>
-    : <>Decoder task · real time · bin <b>{st.snap?.bin ?? 0}</b> · {DECODER_NAME[st.info?.decoderId ?? 'linear']} · {ctx === 'pilot' ? 'your keys are the intent' : 'intent is zero until you take the controls'}</>;
+    : <>Decoder task · real time · bin <b>{st.snap?.bin ?? 0}</b> · {DECODER_NAME[st.info?.decoderId ?? 'linear']} · {ctx === 'pilot' ? (padInUse ? 'your left stick is the intent' : 'your keys are the intent') : 'intent is zero until you take the controls'}</>;
   return (
     <div className="j-running" data-testid="running" data-paused={paused ? '1' : '0'} data-station={station}>
       <span className={`j-dot${paused ? ' paused' : ''}`} aria-hidden="true" /><span>{text}</span><b>{paused ? 'model paused — you can still move' : 'model running'}</b>
@@ -73,10 +75,16 @@ function Running() {
 
 /** Which of the input modes is on, and what the movement keys do in it. Selecting something never changes this. */
 function ModeChip({ owner }: { owner: 'observer' | 'pilot' | 'interface' }) {
-  const ctl = useWorld((s) => s.ctl), tool = useLab((s) => s.tool);
+  const ctl = useWorld((s) => s.ctl), tool = useLab((s) => s.tool), family = usePad((s) => s.family);
   const mode = ctl.context === 'pilot' ? 'pilot' : ctl.mode === 'orbit' ? 'inspect' : 'explore';
   const name = { pilot: 'Decoder Pilot', inspect: 'Inspect', explore: 'Explore' }[mode];
-  const what = owner === 'interface' ? 'keys: this control · Esc returns them'
+  // with a game controller in use the same modes hold; only the words for the controls differ
+  const n = ctl.pad ? BUTTON_NAME[family] : null;
+  const what = n
+    ? (mode === 'pilot' ? 'the left stick is your intent · the craft holds still'
+      : mode === 'inspect' ? `right stick orbits · the left stick flies your craft again · ${n.east} goes back`
+      : tool ? `${tool} in hand · ${n.south} puts it down · the sticks still fly` : ctl.travelling ? 'your craft is flying itself there · the left stick takes over' : 'the sticks fly your craft')
+    : owner === 'interface' ? 'keys: this control · Esc returns them'
     : mode === 'pilot' ? 'keys are your intent · the craft holds still'
     : mode === 'inspect' ? 'drag orbits · a movement key flies your craft again'
     : tool ? `${tool} in hand · click to put it down · keys still fly` : ctl.travelling ? 'your craft is flying itself there · any movement key takes over' : 'keys fly your craft';
@@ -345,6 +353,7 @@ function CursorPanel() {
     if (!cv) return;
     hud.draw = () => {
       const { ctx: g, w, h } = fitCanvas(cv), cur = task.cur, prev = task.prev ?? cur, R = Math.min(w, h) / 2 - 8, cx = w / 2, cy = h / 2, sc = R / 1.15;
+      if (R <= 0) return;   // no room to draw in (not laid out yet)
       g.clearRect(0, 0, w, h);
       g.fillStyle = 'rgba(16,12,36,.82)'; g.beginPath(); g.arc(cx, cy, R, 0, 6.3); g.fill();
       g.strokeStyle = 'rgba(160,160,235,.45)'; g.lineWidth = 1; g.stroke();
@@ -395,7 +404,7 @@ function AimTag() {
     hud.aim = () => {
       const el = ref.current, view = el?.parentElement?.querySelector('[data-world-view]') as HTMLElement | null;
       if (!el || !view) return;
-      const p = controller.captured ? ([0, 0] as [number, number]) : controller.pointer;
+      const p = controller.aimPoint();
       if (!p) { el.style.opacity = '0'; return; }
       const r = view.getBoundingClientRect(), x = r.left + ((p[0] + 1) / 2) * r.width, y = r.top + ((1 - p[1]) / 2) * r.height;
       el.style.opacity = '1'; el.style.transform = `translate(${Math.round(Math.min(r.right - 250, x + 16))}px, ${Math.round(y + 18)}px)`;
@@ -419,6 +428,8 @@ function Orient() {
       if (key === last.current) return;
       last.current = key;
       const { ctx: g, w, h } = fitCanvas(cv), R = Math.min(w, h) / 2 - 1, cx = w / 2, cy = h / 2, hy = cy + (c.pitch / (Math.PI / 2)) * R;
+      // not on screen (short windows hide the gauge): nothing to draw — and draw it afresh when it is shown again
+      if (R <= 0) { last.current = ''; return; }
       g.clearRect(0, 0, w, h);
       g.save(); g.beginPath(); g.arc(cx, cy, R, 0, 6.3); g.clip();
       g.fillStyle = '#C97A9C'; g.fillRect(0, 0, w, hy); g.fillStyle = '#2A2B6E'; g.fillRect(0, hy, w, h - hy);
@@ -488,14 +499,17 @@ function Move({ act }: { act: HudActions }) {
   const togglePad = () => { const v = !pad; setPad(v); try { localStorage.setItem('hbci.world.pad', v ? '1' : '0'); } catch { /* not remembered */ } };
   const speed = (by: number) => { changeSpeedLevel(controller.s, by); useWorld.setState({ ctl: controller.view() }); };
   const pilot = ctl.context === 'pilot', inspect = ctl.mode === 'orbit';
+  const family = usePad((s) => s.family), gp = ctl.pad ? BUTTON_NAME[family] : null;
   return (
     <aside className="j-move" aria-label={pilot ? 'Your intended velocity' : 'Fly your craft'} data-testid="move">
-      <button type="button" className="j-padtoggle" onClick={togglePad} aria-expanded={pad} data-testid="pad-toggle" title={pad ? 'Hide the flying controls, the view and the tissue settings' : 'Show the flying controls, the view and the tissue settings'}>{pilot ? 'Your intent' : 'Fly your craft'} <span>{pilot ? 'W A S D' : 'W A S D · E Q · drag to look'}</span> <i>{pad ? '▾' : '▸'}</i></button>
+      <button type="button" className="j-padtoggle" onClick={togglePad} aria-expanded={pad} data-testid="pad-toggle" title={pad ? 'Hide the flying controls, the view and the tissue settings' : 'Show the flying controls, the view and the tissue settings'}>{pilot ? 'Your intent' : 'Fly your craft'} <span data-testid="move-how">{gp ? (pilot ? 'left stick' : `sticks · ${gp.south} selects`) : pilot ? 'W A S D' : 'W A S D · E Q · drag to look'}</span> <i>{pad ? '▾' : '▸'}</i></button>
       {pad && <div className="j-pad" role="group" aria-label={pilot ? 'Intended direction' : 'Fly'}>
         <span /><Hold a="forward" label={pilot ? 'Intend up' : 'Forward'}>↑</Hold><span />{pilot ? <span /> : <Hold a="up" label="Up">⤒</Hold>}
         <Hold a="left" label={pilot ? 'Intend left' : 'Left'}>←</Hold><Hold a="back" label={pilot ? 'Intend down' : 'Back'}>↓</Hold><Hold a="right" label={pilot ? 'Intend right' : 'Right'}>→</Hold>{pilot ? <span /> : <Hold a="down" label="Down">⤓</Hold>}
       </div>}
-      {pilot ? <p className="j-aim" data-testid="move-note">These keys are your <b>intent</b> now. Your craft holds still. <kbd>Esc</kbd> gives them back.</p> : pad && (
+      {pilot ? (gp
+        ? <p className="j-aim" data-testid="move-note">The left stick is your <b>intent</b> now (part-way = slow). Your craft holds still. <kbd>{gp.east}</kbd> gives it back.</p>
+        : <p className="j-aim" data-testid="move-note">These keys are your <b>intent</b> now. Your craft holds still. <kbd>Esc</kbd> gives them back.</p>) : pad && (
         <>
           <div className="j-row tight">
             <Hold a="brake" label="Brake">Brake</Hold>
@@ -538,7 +552,7 @@ function Move({ act }: { act: HudActions }) {
           <button type="button" className="j-btn" onClick={() => controller.flyFromHere()} data-testid="btn-fly-here" title="Your craft flies to where the camera is now">Bring my craft here</button>
         </div>
       )}
-      <p className="j-aim" data-testid="aim">{inspect ? <>{ctl.orbitLabel === 'Overview' ? 'Overview' : <>Looking at <b>{ctl.orbitLabel}</b></>} · drag to orbit · a movement key flies again</> : tool ? <><b>{tool}</b> in hand · click to put it down</> : sel ? <>Selected: <b>{labelOf(sel.kind, sel.id)}</b>{sel.part && sel.part !== 'cell body' && sel.part !== 'contact' ? ` · ${sel.part}` : ''}</> : 'Point at something: the whole of it lights. Click to select.'}</p>
+      <p className="j-aim" data-testid="aim">{inspect ? <>{ctl.orbitLabel === 'Overview' ? 'Overview' : <>Looking at <b>{ctl.orbitLabel}</b></>} · {gp ? `right stick orbits · the left stick flies again · ${gp.east} goes back` : 'drag to orbit · a movement key flies again'}</> : tool ? <><b>{tool}</b> in hand · {gp ? `${gp.south} puts it down` : 'click to put it down'}</> : sel ? <>Selected: <b>{labelOf(sel.kind, sel.id)}</b>{sel.part && sel.part !== 'cell body' && sel.part !== 'contact' ? ` · ${sel.part}` : ''}</> : gp ? `Put the centre mark on something: the whole of it lights. ${gp.south} selects.` : 'Point at something: the whole of it lights. Click to select.'}</p>
     </aside>
   );
 }
@@ -566,9 +580,28 @@ function ControlsPanel({ onClose }: { onClose: () => void }) {
     };
   };
   useEffect(() => () => { controller.captureKey = null; }, []);
+  const gp = usePad();
+  const padHelp = (
+    <section className="j-gamepad" data-testid="pad-help" data-connected={gp.connected ? '1' : '0'} data-family={gp.family}>
+      <h3>Game controller</h3>
+      <p className="j-fine" data-testid="pad-status">{gp.connected
+        ? <><b>{gp.name}</b> is connected. It does what the keys and the mouse do — nothing more: it flies your craft and presses the same actions. While this panel is open the right stick scrolls it.{gp.standard ? '' : ' It did not report the standard layout, so some buttons may be in other places.'}</>
+        : <>None seen yet. Connect one and <b>press any button on it</b> — a browser shows a controller to a page only after that. Buttons are named below as on an Xbox controller.</>}</p>
+      <div className="j-keys">
+        {PAD_HELP.map((g) => (
+          <section key={g.group}><h3>{g.group}</h3>
+            {g.rows.map(([c, what]) => <div key={what} className="j-key-row pad"><span>{what}</span><span className="j-padcaps">{c.map((x) => <kbd key={x}>{controlName(gp.family, x)}</kbd>)}</span></div>)}
+          </section>
+        ))}
+      </div>
+      <label className="j-check"><input type="checkbox" checked={gp.invertY} onChange={(e) => gp.setInvertY(e.target.checked)} data-testid="pad-invert" /> Invert the right stick (up looks down)</label>
+      <p className="j-fine">The Turn rate below applies to the right stick as well. In Decoder Pilot the stick is read as one of eight directions at one of two speeds — that is all the task’s intent has.</p>
+    </section>
+  );
   return (
     <div className="j-panel" role="dialog" aria-label="Controls" data-testid="panel-controls">
       <header><h2>Controls</h2><button type="button" className="j-x" onClick={onClose} aria-label="Close">×</button></header>
+      {gp.connected && padHelp}
       <ul className="j-list">
         <li><b>You</b> are the pearl craft. The movement keys fly it; the camera follows it (<Key a="view" /> looks out of it instead). It is a way of getting about: it records nothing and touches nothing.</li>
         <li><b>Look:</b> drag the scene. Or press <Key a="capture" /> for mouse look (a centre mark appears; <kbd>Esc</kbd> gives the pointer back).</li>
@@ -577,6 +610,7 @@ function ControlsPanel({ onClose }: { onClose: () => void }) {
         <li><b>Contacts:</b> <Key a="tool" /> takes P1 or P2 in hand; click puts it down just outside whatever you aim at. Select a contact to drag its arrows or move it by exact steps.</li>
         <li><b>Wheel:</b> a push along your line of sight; while inspecting, nearer or further.</li>
         <li><b>Keys</b> act while the world has the keyboard. A slider or list you are using keeps the keys; click the scene or press <kbd>Esc</kbd> to take them back.</li>
+        <li><b>A game controller</b> works alongside them: left stick flies, right stick looks, and a centre mark shows what you are pointing at. Its buttons are listed in this panel.</li>
       </ul>
       <div className="j-keys">
         {(['Move', 'Look at', 'Model', 'Other'] as const).map((g) => (
@@ -590,6 +624,7 @@ function ControlsPanel({ onClose }: { onClose: () => void }) {
         ))}
       </div>
       {msg && <p className="j-warn" role="status">{msg}</p>}
+      {!gp.connected && padHelp}
       <div className="j-row">
         <label className="j-check"><input type="checkbox" checked={reduced} onChange={(e) => useWorld.setState({ reducedMotion: e.target.checked })} data-testid="reduced-motion" /> Reduce motion (cuts instead of glides)</label>
         <label className="j-check"><input type="checkbox" checked={j.dragLooks} onChange={(e) => j.set({ dragLooks: e.target.checked })} data-testid="drag-looks" /> Dragging turns the view (instead of pulling the scene)</label>
@@ -713,7 +748,7 @@ function Declaration({ onOk }: { onOk: () => void }) {
 
 export function Hud({ act, studio, setStudio }: { act: HudActions; studio: boolean; setStudio: (v: boolean) => void }) {
   const place = useJourney((s) => s.place), station = useJourney((s) => s.station), declared = useJourney((s) => s.declared), resume = useJourney((s) => s.resume), visited = useJourney((s) => s.visited);
-  const panel = useWorld((s) => s.panel), setPanel = useWorld((s) => s.setPanel), captured = useWorld((s) => s.ctl.captured), cutaway = useWorld((s) => s.ctl.cutaway);
+  const panel = useWorld((s) => s.panel), setPanel = useWorld((s) => s.setPanel), captured = useWorld((s) => s.ctl.captured), cutaway = useWorld((s) => s.ctl.cutaway), padAim = useWorld((s) => s.ctl.pad);
   const inCortex = place === 'cortex';
   return (
     <>
@@ -744,7 +779,7 @@ export function Hud({ act, studio, setStudio }: { act: HudActions; studio: boole
       {inCortex && <Move act={act} />}
       {inCortex && station === 'circuit' && <Card act={act} />}
       {inCortex && station === 'array' && <div className="j-rightcol"><CursorPanel /><Card act={act} /></div>}
-      {inCortex && captured && <div className="j-reticle" aria-hidden="true" data-testid="reticle"><i /></div>}
+      {inCortex && (captured || padAim) && <div className="j-reticle" aria-hidden="true" data-testid="reticle"><i /></div>}
       {inCortex && <AimTag />}
       {inCortex && cutaway && <div className="j-cut" role="status" data-testid="cutaway">Display cutaway: tissue this close to the camera is faded so you can see. Nothing in a model changed.</div>}
       {inCortex && station === 'array' && !declared && <Declaration onOk={() => useJourney.getState().set({ declared: true })} />}

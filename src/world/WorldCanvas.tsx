@@ -97,7 +97,7 @@ function Driver({ spec, embodied }: { spec: SceneSpec; embodied: boolean }) {
     rt.frame?.(dt);
     rt.frames++;
     if (++tick.current % 4 === 0 && !controller.manipulating) {
-      const at = controller.captured ? ([0, 0] as [number, number]) : controller.pointer;
+      const at = controller.aimPoint();
       const t0 = performance.now(), hit = at ? controller.hitAt(at[0], at[1]) : null;
       if (at) perf.pick(performance.now() - t0);
       const next: Selection | null = selectionOf(hit), cur = useWorld.getState().hovered;

@@ -172,7 +172,7 @@ function Gizmo({ id }: { id: ContactId }) {
   const n = useRef(0);
   useFrame(() => {
     if (++n.current % 5 || controller.manipulating) return;
-    const a = controller.captured ? ([0, 0] as [number, number]) : controller.pointer, hit = a ? controller.hitAt(a[0], a[1]) : null;
+    const a = controller.aimPoint(), hit = a ? controller.hitAt(a[0], a[1]) : null;
     const next = hit?.kind === 'handle' ? hit.id : '';
     if (next !== hot) setHot(next);
   });
@@ -254,7 +254,7 @@ const STANDOFF_UM = 6;
 export function placementFor(): { pos: V3; on: string } | null {
   const ray = controller.aim();
   if (!ray) return null;
-  const at = controller.captured ? ([0, 0] as [number, number]) : controller.pointer!, hit = controller.hitAt(at[0], at[1]);
+  const at = controller.aimPoint()!, hit = controller.hitAt(at[0], at[1]);
   const c = controller.camPose().pos, s = controller.s.pos;
   let p: V3, on = '';
   if (hit && hit.exact && hit.kind !== 'handle' && hit.kind !== 'link' && hit.t < 520) {

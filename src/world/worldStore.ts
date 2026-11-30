@@ -47,7 +47,7 @@ interface WorldState {
 export const useWorld = create<WorldState>((set, get) => ({
   toy: fromHash(),
   selected: null, hovered: null, panel: null,
-  ctl: { mode: 'fly', captured: false, context: 'explore', speedLevel: 3, canReturn: false, orbitLabel: '', cutaway: false, moving: false, viewKind: 'third', travelling: false },
+  ctl: { mode: 'fly', captured: false, context: 'explore', speedLevel: 3, canReturn: false, orbitLabel: '', cutaway: false, moving: false, viewKind: 'third', travelling: false, pad: false },
   reveal: 'explore',
   running: '', paused: false, ready: false, quality: 'high', reducedMotion: !!reduceQuery?.matches,
   notice: null,

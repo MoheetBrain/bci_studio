@@ -16,8 +16,8 @@ part named. One neuron in the block is a real one: a reconstructed human cell fr
 structure with its source and licence, and with no model attached. The single fixed probe is gone; in its place are
 two recording contacts, **P1** and **P2**, that the player takes in hand, puts down, drags or steps to an exact
 place, and leaves behind — and they are still there after flying away, after going out to the brain, and after a
-reload. 157 unit tests, a 28-step browser test, three regression suites, a performance sample and one continuous
-recording (§7, §8).
+reload. Since 2026-11-26 a game controller flies the craft as well (§3b). 167 unit tests, a 32-step browser test,
+three regression suites, a performance sample and one continuous recording (§7, §8).
 
 **Not established by anything here.**
 
@@ -29,7 +29,8 @@ recording (§7, §8).
 | Is the reconstructed neuron representative of the tissue entered? | **No, and it does not say so.** It is temporal cortex; the journey enters the precentral gyrus. It is an exemplar of real morphology. |
 | Performance on any machine but this one | **Not measured.** |
 | Photorealism | **Not claimed.** Materials are stylised; no membrane texture is in the data and none was invented. |
-| Touch, phone, gamepad, sound, collisions with tissue | **Not built.** |
+| Does a physical game controller work, and feel right? | **Works, by the owner's report** (2026-11-26, in the app's browser pane) — one report, one controller, not a check made here. How it feels is unjudged. The automated checks use a simulated controller report only (§3b). |
+| Touch, phone, sound, collisions with tissue | **Not built.** |
 
 ## 1 · Run it
 
@@ -90,6 +91,66 @@ node tools/morph/build-h01-exemplar.mjs   # re-derive the reconstructed neuron f
   line says so. **Selecting something is not a mode**, and neither is holding a contact in hand: the craft still
   flies. Escape undoes the most momentary thing first: a drag in progress, a contact in hand, the captured mouse, a
   focused control, an open panel, Decoder Pilot, Inspect, Isolate, the selection.
+
+### 3b · A game controller (added 2026-11-26)
+
+A controller is one more way of doing the same things, and it obeys the same rules: it moves an observer, points, and
+presses actions that a key or an on-screen button already presses. It never reaches a model. The pure part (dead
+zones, the response curve, which controller to listen to, what the buttons are called, the help table) is
+`src/world/gamepad.ts`; `src/world/journey/pad.ts` reads the browser's Gamepad API once a frame and hands the result
+on: sticks and triggers to `controller.setPad`, the select button to `controller.aimDown` / `aimUp` (a click at the
+centre mark), everything else to the journey's existing actions. No dependency was added.
+
+| Control (Xbox names; buttons are matched by position, so ✕ / B on other makes) | In the tissue |
+|---|---|
+| Left stick | fly forward and back, slide left and right — as far as it is pushed |
+| Right stick | turn, look up and down (in Inspect: orbit; with a panel open: scroll it) |
+| RT / LT | up / down, as far as they are pulled (in Inspect: nearer / further) |
+| X (hold) | brake — slow and precise, turning too |
+| RB / LB | one speed step faster / slower |
+| Y | third / first person |
+| A | select what the centre mark is on · put down the contact in hand · held on a contact's arrow: drag it |
+| B | one step back, exactly as Escape |
+| D-pad ← / → | P1 / P2 in hand (again: put away). A contact that is already placed is picked up to be put down elsewhere |
+| D-pad ↑ / ↓ | Inspect the selection (again: back to the craft) / pause or run the model |
+| View (tap / hold) | the other place in the block (circuit ↔ array) / back out to the whole brain |
+| Menu | Decoder Pilot on and off, at the array |
+| Stick presses | left: overview of the block · right: show the controls (the table above, with the names of the connected make) |
+
+On the whole brain the sticks turn it, the triggers move closer and away, and A goes in.
+
+Rules it keeps:
+
+- **The centre mark is the aim** while the controller is what was used last, exactly as with a captured mouse; the
+  thing under it lights and is named beside it. A pointer that really moves over the view takes the aim back; the next
+  touch of the controller takes it again. `ControllerView.pad` / `data-pad` say which.
+- **Taking the stick is taking a movement key.** It ends a journey the craft was making by itself, from where it is,
+  and leaves Inspect. What the keys and the stick ask is added, never doubled past full speed.
+- **A stick at rest asks for nothing.** A radial dead zone of 0.16, with the rest rescaled so there is no step at its
+  edge; the left stick is proportional, the right stick is curved (length^1.7) so that a branch can be aimed at. Turn
+  rates at the full throw are 2.3 rad/s (yaw) and 1.6 rad/s (pitch), times the Turn rate setting.
+- **A button that was already down when the controller appeared does nothing**: the first reading only says what is
+  held. A browser shows a controller to a page only after a button on it is pressed, and that press must not also act.
+- **Decoder Pilot.** The left stick is the intended velocity, as the movement keys are. The task's intent has eight
+  directions and two speeds and the stick is read as exactly that: the nearest direction, and the slow intent when it
+  is pushed less than half-way (or X is held). The craft holds still and the right stick turns nothing.
+- **The page hidden, or the controller gone: everything it held is let go**, and a notice says the controller is gone.
+
+What a controller does **not** do here (the pointer or the keys are needed): change a cause of the circuit, open the
+trace levels, undo / redo / baseline / reset, the tissue view, exact-step moves of a contact, the decoder picker and
+its fault and recalibration buttons, the "Go to" list apart from the two places, picking a region on the brain.
+There is no remapping of its buttons and no vibration.
+
+**How this was checked — and what was not.** Ten unit tests on the pure module and four browser steps (29–32) in
+which the test stands in for the browser's controller report (`navigator.getGamepads` is replaced; sticks and buttons
+are set by the test). That establishes what the world does with a controller's report. **No physical controller was
+connected in any automated check.** In the browser pane of the app this was built in, the Gamepad API is present and
+allowed by the page's permissions policy (checked); no controller was visible to it while the checks ran.
+
+**On a real controller:** the owner connected one in that pane on 2026-11-26 and reported "It works". That is the
+only evidence from hardware: one person, one controller, and its make and what the browser reported for it were not
+recorded (the pane had closed before they could be read). It says the controller is seen and flies the craft there;
+it does not say that every button was tried, or that the dead zone, the turn rate and the layout feel right.
 
 ## 4 · Pointing at things
 
@@ -207,12 +268,37 @@ All on this machine, on the committed code. Reports: `docs/evidence/world/`.
 
 | Check | Result |
 |---|---|
-| `npm test` | **157 of 157** (7 new in `tests/world-embodied.test.ts`) |
+| `npm test` | **167 of 167** (7 in `tests/world-embodied.test.ts`, 10 in `tests/world-gamepad.test.ts`) |
 | `tsc -b` | clean |
-| `tests/e2e/world.mjs` (production build, headless Chrome 1440 × 900) | **28 of 28** steps: the 19 of the integrated world, updated, and 9 new ones |
-| Prototypes `tests/e2e/neuroverse.mjs` | 29 of 29 |
-| Classic studio `tests/e2e/walkthrough.mjs` | 27 of 27 |
-| Experiment `tests/e2e/experiment.mjs` | 17 of 17 |
+| `tests/e2e/world.mjs` (production build, headless Chrome 1440 × 900) | **32 of 32** steps: the 19 of the integrated world, updated; 9 for the embodied build; 4 for the game controller (simulated) and the narrow window |
+| Prototypes `tests/e2e/neuroverse.mjs` | 29 of 29 (re-run after the controller work: it shares `controller.ts`) |
+| Classic studio `tests/e2e/walkthrough.mjs` | 27 of 27 (as of `058cad6`; not re-run for the controller work, which touches nothing it loads) |
+| Experiment `tests/e2e/experiment.mjs` | 17 of 17 (as of `058cad6`; likewise) |
+
+The game controller, against a simulated controller report (no physical controller was connected in these checks — §3b):
+
+| Claim | Where it is checked |
+|---|---|
+| The sticks and triggers move and turn the craft by how far they are pushed; it stops by itself; the camera follows | step 29: full forward for 0.7 s carries it about 84 µm along its own aim at 120 µm/s, half-way about half; rest drift 0; inside the dead zone nothing moves; unit tests "a stick", "directions", "turning", "triggers" |
+| A button that was down when the controller appeared does nothing | step 29 (select held at connection selects nothing); step 31 on the brain |
+| The centre mark is the aim; a pointer that really moves takes it back | step 29 (`data-pad`, the mark, the mode line) |
+| Flying with a controller is not an input of the experiment | step 29: fingerprint, step count, every spike time and both recordings identical before and after |
+| Select, put down and drag are the same actions as with the pointer; a drag is one step that changes only that contact's record | step 30: P1 put down exactly at the preview; the x arrow dragged by holding A slides it along x only, as one step; P2 identical; spikes identical; P1 equals an independent `probeRecording` at its new place, every sample |
+| Back steps back as Escape does, also out of a drag | step 30 |
+| In Decoder Pilot the stick is the intent and nothing else | step 31: stick right gives intent [1, 0] (the D key's), the cursor moves, the craft does not move by 1e-9 µm and the right stick turns nothing; part-way gives the 45 % intent in the nearest of eight directions; unit test "Decoder Pilot" (all 16 codes reachable, none other) |
+| One button, tap or hold | step 31 (View: tap changes place, hold leaves for the brain and does not also change place); unit test |
+| Unplugged: said, and nothing left held | step 31 |
+| It works in a narrow, tall window (a side pane) | step 32 at 721 × 1324 |
+
+Two older faults were found while doing this, in exactly that narrow window, and fixed:
+
+- **A destination outside the block was never reached.** In a narrow window the best viewpoint of the array lies
+  beyond the block's edge; the craft flew to the edge and kept "flying itself there" for ever (the mode line said so,
+  the craft leaned as if moving, and in Decoder Pilot it had not finished arriving). `glideTo` now goes to the nearest
+  place inside the block and arrives (step 32).
+- **The horizon gauge threw an error on every change of pitch while a short window hid it**, which cut that frame's
+  remaining work short (the aim label, the pointing test). It now draws nothing when it has no room (step 32; the
+  whole run's console is clean, where the report at `058cad6` listed this error).
 
 What the new steps establish, against the brief's acceptance list:
 
@@ -292,8 +378,11 @@ It shows that these work together. It is not evidence of frame rate, and not evi
 - **Performance was measured on one machine** (see the report for which), in Chrome, on mains power.
 - **Mouse look in a real window** depends on the browser granting pointer capture; when it does not, dragging is the
   way to look. On this build the real grant is unconfirmed (§8).
-- Not built: touch, gamepad, sound, more than two contacts, moving a contact with the craft's arm, saving named
-  layouts, a second reconstructed cell, any model in the reconstructed cell.
+- **The game controller's checks are against a simulation** (§3b); on hardware there is one report from the owner
+  that it works. It flies, points, places and moves contacts and pilots the decoder; it cannot change the circuit's
+  causes, undo, or use the dock.
+- Not built: touch, sound, more than two contacts, moving a contact with the craft's arm, saving named
+  layouts, a second reconstructed cell, any model in the reconstructed cell, remapping a controller's buttons.
 
 ## 10 · Files
 
@@ -301,6 +390,7 @@ It shows that these work together. It is not evidence of frame rate, and not evi
 |---|---|
 | `src/world/controller.ts` | the craft, the camera, the modes, the autopilot, handle drags |
 | `src/world/flight.ts` | pure maths: flight, boom, `smoothDamp`, `pickBody` and its bounds |
+| `src/world/gamepad.ts`, `src/world/journey/pad.ts` | a game controller: the pure reading and naming; the per-frame loop that turns it into the world's own actions |
 | `src/world/Craft.tsx` | the craft's model |
 | `src/world/pickRegistry.ts` | what can be pointed at, by scene part |
 | `src/world/morph.ts` | generated cells with picking stand-ins; `buildSkeletonCell` |
@@ -312,4 +402,4 @@ It shows that these work together. It is not evidence of frame rate, and not evi
 | `src/world/journey/circuitLab.ts` | the running experiment and its recordings |
 | `src/world/journey/Journey.tsx`, `Hud.tsx`, `Dock.tsx`, `journey.css` | the journey, the overlay, the dock |
 | `src/world/journey/exemplar.ts`, `public/world/h01-exemplar.json`, `tools/morph/build-h01-exemplar.mjs` | the reconstructed neuron |
-| `tests/world-embodied.test.ts`, `tests/e2e/world.mjs`, `world-perf.mjs`, `world-walkthrough.mjs` | the checks |
+| `tests/world-embodied.test.ts`, `tests/world-gamepad.test.ts`, `tests/e2e/world.mjs`, `world-perf.mjs`, `world-walkthrough.mjs` | the checks |
