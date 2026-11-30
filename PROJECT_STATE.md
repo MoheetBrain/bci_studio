@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-11-30 (second update of the day), by the engineering agent (Claude), after the "First contact" build.
 **Checked against:** branch `feature/neuroverse-first-contact` (cut from `feature/neuroverse-mission01` @ `62cc1ad`), its
-working tree — the build was **committed on 2026-11-30 at the owner's request, in one commit; not pushed** (§11) — and the records in
+working tree — the build was **committed (`e7e4d40`) and pushed on 2026-11-30, each at the owner's request; no pull request** (§11) — and the records in
 `docs/`. Facts below were looked up or measured, not remembered. Where something is not known, it says so.
 
 > **Read this file first.** It is the single entry point. It summarises and points into the detailed records
@@ -30,7 +30,7 @@ working tree — the build was **committed on 2026-11-30 at the owner's request,
   enjoyable but the game was **confusing** — "an enormous disorganised forest of neurons, floating instruments,
   labels and experimental instructions", no sense of where to go or why. Their diagnosis: game design, level design
   and educational sequencing — **not** a shortage of features (§1).
-- **State:** built and verified by code on a new branch; **committed locally (one commit), not pushed**, no pull request. Typecheck clean, 201/201 unit
+- **State:** built and verified by code on a new branch; **committed and pushed to GitHub** (`e7e4d40`), no pull request, nothing merged. Typecheck clean, 201/201 unit
   tests, mission browser suite 23 / 23 with a *simulated* controller.
 - **The biggest unknown:** **nobody has played "First contact".** Whether it is now understandable, enjoyable or
   teaches anything is untested, and nobody has listened to the music. The owner's next act is to play it; the agent's
@@ -313,14 +313,14 @@ git-ignored `reference/` clones), `chip/` (hierarchy from RTL), `corpus/` (index
 | 11-25 | `feature/neuroverse-toys` (local) | Three prototypes at `#/world/dev`: A Instrument flight, B Time workshop, C Decoder pilot | `docs/NEUROVERSE.md` |
 | 11-25 | `feature/neuroverse-world` | Integrated world: whole brain → dive into left precentral gyrus → flyable block; timing experiment; decoder task; one controller | `docs/WORLD.md` |
 | 11-25/26 | `feature/neuroverse-embodied` | Player is a craft (follow / first person `V` / inspect); point at whole neurons; one real H01 neuron; contacts P1/P2 placed and moved with undo/redo and versioned save; **game controller** (`9ddbc8b`) — the owner connected a real one in the app's pane and reported "it works" | `docs/EMBODIED.md` (§3b controller) |
-| 11-30 | `feature/neuroverse-first-contact` (committed, **not pushed**) | **Mission 01 reorganised as "First contact"**: named destinations with beacons, an illuminated route, a local map, a destinations list with direct travel, two gates (arrival, uplink); the brain as a labelled map with one entrance; the bay as a headquarters with a workbench menu and a log; eight chapters with why / hint / explain; two small experiments on existing models (neuron pulse, invisible spike); context fading; procedural music | `docs/FIRST_CONTACT.md`, `docs/AUDIO.md` |
+| 11-30 | `feature/neuroverse-first-contact` (`e7e4d40`, pushed) | **Mission 01 reorganised as "First contact"**: named destinations with beacons, an illuminated route, a local map, a destinations list with direct travel, two gates (arrival, uplink); the brain as a labelled map with one entrance; the bay as a headquarters with a workbench menu and a log; eight chapters with why / hint / explain; two small experiments on existing models (neuron pulse, invisible spike); context fading; procedural music | `docs/FIRST_CONTACT.md`, `docs/AUDIO.md` |
 | 11-26 | `feature/neuroverse-mission01` | **Mission 01 ("Restore movement")** at `#/world`: research bay (arm, reach-test board, decoder console, brain under glass, chip stand, launch pad), objectives in six acts, rig + calibration + reach test, signal-chain stations (bypassed stages shown as such), the arm driven only by the decoder, three fault drills, mission HUD (Observe / Understand / Inspect), optional tones; free exploration kept at `#/world/free` | `docs/MISSION01.md` |
 
 ---
 
 ## 6 · Current development progress
 
-**Mission 01 "First contact" — built and verified by code; not played by a person; committed locally, not pushed.**
+**Mission 01 "First contact" — built and verified by code; not played by a person; committed and pushed (`e7e4d40`), no pull request.**
 
 What a play-through computes (each is a model's own result; `docs/FIRST_CONTACT.md` §3–4, `docs/MISSION01.md` §2):
 
@@ -470,8 +470,8 @@ pushed" — it was pushed with PR #2 later. Status lines in older records are as
 1. **Owner plays "First contact"** in the browser pane with their controller (`npm run dev` → `#/world`; press a key
    or click once so that sound can start; press a controller button so the page sees it). Ask only what they noticed:
    could they always tell where to go and why? Turn their report into concrete fixes. Do not pre-empt it with redesign.
-2. **Push and pull request only when asked.** The build is one local commit on `feature/neuroverse-first-contact`
-   (`git log -1`). Pushing it, and a pull request (it would stack on #4), each need their own go-ahead (§2.2).
+2. **Pull request only when asked.** The build (`e7e4d40`) is on GitHub on `feature/neuroverse-first-contact`; no pull
+   request exists. Opening one (it would stack on #4), and every later push, each need their own go-ahead (§2.2).
 3. **Fix what that play reveals**, keeping the flight feel. After each change: `npm test`, `tests/e2e/mission.mjs`,
    and a look at 721 × 1324 as well as 1440 × 900.
 4. **Listen to the music** (owner): too loud, too quiet, too present, wrong mood? Levels and character are one file
@@ -556,8 +556,9 @@ one unit test skips without it), `corpus/index.sqlite`, `corpus/private/` (abstr
 
 - **Checkout:** `~/bci_studio` on **`feature/neuroverse-first-contact`**, a new local branch cut from
   `feature/neuroverse-mission01` @ `62cc1ad` (the owner chose a new branch when asked). The whole "First contact" build is **one
-  commit** on it, made on 2026-11-30 at the owner's request (`git log -1` for its hash). The branch has no upstream
-  and is **not on GitHub**; `feature/neuroverse-mission01` is untouched.
+  commit** on it, `e7e4d40`, made on 2026-11-30 at the owner's request, followed by a docs commit recording
+  the push. The branch was **pushed to GitHub the same day at the owner's request** (plain push, no force) and tracks
+  `origin/feature/neuroverse-first-contact`. **No pull request was opened.** `feature/neuroverse-mission01` is untouched.
 - **One worktree** (no others).
 - **`main` (`3ffe43b`) is still the initial commit. Nothing has been merged anywhere. Nothing is deployed.**
 
@@ -571,10 +572,10 @@ one unit test skips without it), `corpus/index.sqlite`, `corpus/private/` (abstr
 | `feature/neuroverse-world` | `3786e0d` | yes | **#2** → `feature/bci-experiment`, open |
 | `feature/neuroverse-embodied` | `9ddbc8b` (controller) on `058cad6` | yes | **#3** → `feature/neuroverse-world`, open (2 commits) |
 | `feature/neuroverse-mission01` | `62cc1ad` (state docs) on `cdaaa04` (mission) | yes | **#4** → `feature/neuroverse-embodied`, open |
-| `feature/neuroverse-first-contact` | one commit ("First contact") on `62cc1ad` — `git log -1` | **no (not pushed)** | none |
+| `feature/neuroverse-first-contact` | `e7e4d40` ("First contact") on `62cc1ad`, then a docs commit recording the push | yes | none |
 
 Linear stack: `main` ← brain-atlas-studio ← cinematic-rebuild ← bci-experiment ← neuroverse-toys ← neuroverse-world
-← neuroverse-embodied ← neuroverse-mission01 ← neuroverse-first-contact (local, not pushed). Merging any PR, or deciding the stack's order, is the owner's call.
+← neuroverse-embodied ← neuroverse-mission01 ← neuroverse-first-contact (pushed, no PR). Merging any PR, or deciding the stack's order, is the owner's call.
 The repository has **no CI checks**. Auto-fix monitoring for PR #4 was offered and declined (2026-11-30).
 
 **Local-only ref:** `refs/snapshots/controller-2026-11-26` → `b16d360` (same tree as `9ddbc8b`; kept for safety; not

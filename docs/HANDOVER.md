@@ -18,7 +18,8 @@ models; the audio module in its own files). Integration, design and verification
 - It adds almost no science: two small experiments that call existing models (a pulse into the Hodgkin–Huxley point
   model; one spike through the existing ideal quantiser). Four models take part; none feeds another, and the game
   says so at each crossing.
-- Committed on 2026-11-30 at the owner's request, in one commit. Not pushed, no pull request.
+- Committed (`e7e4d40`) and pushed to GitHub on 2026-11-30, each at the owner's request. No pull request opened;
+  nothing merged or deployed. Current branch and PR state: `PROJECT_STATE.md` §11.
 - Not done: no person has played it; nothing new was tried on a physical controller by the agent; nobody has
   listened to the music.
 
