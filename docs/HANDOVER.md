@@ -21,9 +21,9 @@ One engineering agent; no sub-agents.
   `refs/snapshots/controller-2026-11-26` holds the same tree and exists in this checkout only.
 - Not done: no person has played it; nothing new has been tried on a physical controller by the agent; frame times
   are measured in headless Chrome only.
-- Both were committed on 2026-11-30 at the owner's request, who asked in the same message for everything to be
-  pushed; `git branch -vv` says whether the remote has them. No pull request was opened for this branch; nothing
-  merged or deployed.
+- Both were committed and pushed on 2026-11-30 at the owner's request. Pull request #4 (this branch →
+  `feature/neuroverse-embodied`) was opened the same day at the owner's request; nothing merged or deployed.
+  Current branch and PR state: `PROJECT_STATE.md` §11.
 
 ## 00 · Embodied exploration — 2026-11-25/26
 
