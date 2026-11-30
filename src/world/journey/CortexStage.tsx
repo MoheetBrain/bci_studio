@@ -29,6 +29,8 @@ import { useWorld } from '../worldStore';
 import { CONTACT_SITE, contactAt, isContactId, useLab } from './circuitLab';
 import { useTask } from './decoderTask';
 import { EXEMPLAR_ID, loadExemplar, useExemplar } from './exemplar';
+import { NEAR0_UM } from '../../experiment/model/motor';
+import { MissionStations } from '../mission/Stations';
 
 const CIRCUIT = workshopCircuit(0);
 /** Radius the reconstructed cell's body is drawn with, µm (the asset's own estimate, rounded). */
@@ -97,16 +99,20 @@ function Electrode({ tip, axis, length, radius, site, lost }: { tip: V3; axis: V
 /** The decoder's electrode array. Its eight contacts belong to the population model and to nothing else. */
 function Hardware() {
   const lost = useTask((s) => s.info?.cond.lost ?? []), overview = useWorld((s) => s.ctl.orbitLabel === 'Overview');
+  // The rig's distance is drawn as the array standing that much further back along its shanks. (The model adds the
+  // same distance to every unit; the picture is a withdrawal of the whole array, which is the nearest thing to it.)
+  const back = useTask((s) => (s.info?.rig.nearUm ?? NEAR0_UM) - NEAR0_UM);
+  const tips = useMemo(() => ARRAY_TIPS.map((t) => [t[0], t[1] + back, t[2]] as V3), [back]);
   useEffect(() => {
-    setBodies('array', ARRAY_TIPS.map((t, ch): PickBody => {
+    setBodies('array', tips.map((t, ch): PickBody => {
       const segs = Float32Array.of(t[0], t[1] + 16, t[2], t[0], SHANK_TOP, t[2], 6);
       return { kind: 'site', id: `ch${ch + 1}`, centre: t, radius: 9, spherePart: 'contact', segs, partNames: ['shank'], bound: boundOf(segs, t, 9) };
     }));
     return () => setBodies('array', null);
-  }, []);
+  }, [tips]);
   return (
     <>
-      {ARRAY_TIPS.map((t, ch) => <Electrode key={ch} tip={t} axis={[0, 1, 0]} length={SHANK_TOP - t[1]} radius={3.1} site={1 + ch} lost={lost.includes(ch)} />)}
+      {tips.map((t, ch) => <Electrode key={ch} tip={t} axis={[0, 1, 0]} length={SHANK_TOP - t[1]} radius={3.1} site={1 + ch} lost={lost.includes(ch)} />)}
       {overview && (
         <>
           <Html position={[CIRCUIT_CENTRE[0], 250, CIRCUIT_CENTRE[2]]} center zIndexRange={[3, 0]}><span className="w-tag accent" data-testid="zone-circuit">Five-cell circuit · LIF model · contacts P1 and P2</span></Html>
@@ -322,15 +328,17 @@ function PlacePreview() {
 }
 
 const ROLE: Record<string, string> = { A: 'input', B: 'input', I: 'inhibitory', T: 'does it fire?', D: 'fires if T does', [EXEMPLAR_ID]: 'human temporal cortex · no model' };
-export function CortexStage({ active }: { active: boolean }) {
+const TISSUE_KEYS = (k: string) => !k.startsWith('bay-');
+export function CortexStage({ active, on = true, mission = false }: { active: boolean; on?: boolean; mission?: boolean }) {
   const asset = useExemplar((s) => s.asset);
   useEffect(() => { loadExemplar(); }, []);
   const skeleton = useMemo<SkeletonCell | null>(() => (asset ? { id: EXEMPLAR_ID, nodes: asset.nodes, place: exemplarToScene } : null), [asset]);
   return (
-    <WorldCanvas spec={SPEC} block={BLOCK_SCENERY} active={active} embodied skeleton={skeleton} tag={(id) => ROLE[id] ?? (isUnit(id) ? `contact ${PILOT_UNITS[+id.slice(1)].ch + 1} · population model` : isContact(id) ? 'decoder array' : '')}>
+    <WorldCanvas spec={SPEC} block={BLOCK_SCENERY} active={active} embodied skeleton={skeleton} on={on} scope={TISSUE_KEYS} tag={(id) => ROLE[id] ?? (isUnit(id) ? `contact ${PILOT_UNITS[+id.slice(1)].ch + 1} · population model` : isContact(id) ? 'decoder array' : '')}>
       <Hardware />
       <ContactsLayer />
       <PlacePreview />
+      {mission && <MissionStations />}
     </WorldCanvas>
   );
 }

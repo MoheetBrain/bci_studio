@@ -34,7 +34,7 @@ export const usePad = create<PadState>((set) => ({
 export function padNames(): Record<PadButton, string> | null { return controller.padAim && usePad.getState().connected ? BUTTON_NAME[usePad.getState().family] : null; }
 
 export interface PadActions {
-  place: () => 'brain' | 'entering' | 'cortex' | 'leaving';
+  place: () => 'bay' | 'brain' | 'entering' | 'cortex' | 'leaving';
   /** On the whole brain: go in (back to where the player was, if there is such a place). */
   goIn: () => void;
   fromSurface: () => void;
@@ -56,7 +56,7 @@ export function startPad(a: PadActions): () => void {
   const read = (): Array<RawPad | null> => { try { return Array.from((navigator.getGamepads?.() ?? []) as ArrayLike<RawPad | null>); } catch { return []; } };
   // nothing is being asked any more: let go of whatever the controller was holding
   const rest = () => { if (prev) { controller.aimUp(); controller.setPad(null); prev = null; view.t = 0; view.fired = false; } };
-  const speed = (by: number) => { controller.changeSpeed(by); a.say(`Speed: ${SPEEDS_UM_S[controller.s.speedLevel]} µm/s.`); };
+  const speed = (by: number) => { controller.changeSpeed(by); a.say(a.place() === 'bay' ? `Speed: ${controller.s.speedLevel + 1} of ${SPEEDS_UM_S.length}.` : `Speed: ${SPEEDS_UM_S[controller.s.speedLevel]} µm/s.`); };
   const tick = (now: number) => {
     raf = requestAnimationFrame(tick);
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
@@ -75,7 +75,7 @@ export function startPad(a: PadActions): () => void {
       seen = raw.id;
       const family = familyOf(raw.id), n = BUTTON_NAME[family], standard = raw.mapping === 'standard';
       usePad.setState({ connected: true, name: shortName(raw.id), family, standard });
-      a.say(`${a.place() === 'cortex' ? `Controller connected: the left stick flies, the right stick looks, ${n.south} selects, ${n.east} goes back. Press the right stick for every button.` : `Controller connected: the sticks turn the brain, ${n.south} goes in.`}${standard ? '' : ' It did not report the standard layout, so some buttons may be in other places.'}`);
+      a.say(`${a.place() === 'cortex' || a.place() === 'bay' ? `Controller connected: the left stick flies, the right stick looks, ${n.south} selects, ${n.east} goes back. Press the right stick for every button.` : `Controller connected: the sticks turn the brain, ${n.south} goes in.`}${standard ? '' : ' It did not report the standard layout, so some buttons may be in other places.'}`);
     }
     // the first reading only says what is already held: a button that woke the controller up does nothing else
     if (!prev) { prev = f; return; }
@@ -91,7 +91,7 @@ export function startPad(a: PadActions): () => void {
       if (hit(B.south) || hit(B.menu)) a.goIn(); else if (hit(B.west)) a.fromSurface(); else if (hit(B.east)) a.back();
       return;
     }
-    if (place !== 'cortex') { controller.aimUp(); controller.setPad(null); return; }
+    if (place !== 'cortex' && place !== 'bay') { controller.aimUp(); controller.setPad(null); return; }
     // an open panel is read, not flown past: the right stick scrolls it instead of turning the craft
     const sheet = document.querySelector<HTMLElement>('.j-panel');
     if (sheet && f.look[1] !== 0) sheet.scrollTop -= f.look[1] * 1100 * dt;

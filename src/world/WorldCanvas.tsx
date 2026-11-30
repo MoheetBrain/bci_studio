@@ -61,16 +61,21 @@ const bodyOf = (kind: PickBody['kind'], id: string, proxy: CellProxy | null, cen
 };
 
 /** Moves the camera with the rig, runs the active model's frame, and keeps "what is aimed at" up to date. */
-function Driver({ spec, embodied }: { spec: SceneSpec; embodied: boolean }) {
+/** Drives the camera from the controller, feeds it what can be aimed at, and runs the frame's work. One per canvas; one canvas at a time. */
+export function Driver({ spec, embodied, fog, on = true, scope }: { spec: SceneSpec; embodied: boolean; fog?: { color: string; density: number }; /** false = this canvas is mounted but another one has the controller. */ on?: boolean; /** Which keys of the pick registry belong to this scene. */ scope?: (key: string) => boolean }) {
   const { camera, size, gl, scene } = useThree();
   const tick = useRef(0), seen = useRef(-1);
-  useEffect(() => { scene.fog = new FogExp2(FOG_COLOR, FOG_DENSITY * 0.8); return () => { scene.fog = null; }; }, [scene]);
+  useEffect(() => { scene.fog = fog ? new FogExp2(fog.color, fog.density) : new FogExp2(FOG_COLOR, FOG_DENSITY * 0.8); return () => { scene.fog = null; }; /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [scene]);
   useEffect(() => {
+    if (!on) return;
+    seen.current = -1;
     controller.embodied = embodied;
     controller.attach(gl.domElement);
-    return () => { controller.detach(); controller.embodied = false; controller.bodies = null; };
-  }, [gl, embodied]);
+    // another canvas may have taken the controller over by the time this one goes away: leave it alone then
+    return () => { if (controller.element === gl.domElement) { controller.detach(); controller.embodied = false; controller.bodies = null; } };
+  }, [gl, embodied, on]);
   useEffect(() => {
+    if (!on) return;
     // the prototypes aim at cell bodies, sites and connections only (as they always did)
     const byId = new Map(spec.cells.map((c) => [c.id, c]));
     const things: Pickable[] = spec.cells.map((c) => ({ kind: 'cell', id: c.id, centre: c.pos, radius: c.radius * 1.2 }));
@@ -81,15 +86,16 @@ function Driver({ spec, embodied }: { spec: SceneSpec; embodied: boolean }) {
     }
     controller.pickables = things;
     rt.spec = spec;
-  }, [spec]);
+  }, [spec, on]);
   // the rig goes to the scene's home pose only when the scene itself is a different one
-  useEffect(() => { controller.home(spec.home.pos, spec.home.lookAt); useWorld.setState({ ready: true }); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [spec.key]);
+  useEffect(() => { if (!on) return; controller.home(spec.home.pos, spec.home.lookAt); useWorld.setState({ ready: true }); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [spec.key]);
   useFrame((_, dt) => {
+    if (!on) return;
     const now = performance.now();
     perf.frame(now);
     controller.aspect = size.width / Math.max(1, size.height);
     controller.viewHeightPx = size.height;
-    if (embodied && seen.current !== bodiesVersion()) { seen.current = bodiesVersion(); controller.bodies = allBodies(); }
+    if (embodied && seen.current !== bodiesVersion()) { seen.current = bodiesVersion(); controller.bodies = allBodies(scope); }
     controller.update(dt);
     const c = controller.camPose();
     camera.position.set(c.pos[0], c.pos[1], c.pos[2]);
@@ -375,13 +381,15 @@ function Tags({ spec, tag, embodied }: { spec: SceneSpec; tag?: (id: string) => 
   );
 }
 
-export function WorldCanvas({ spec, children, tag, block, active = true, embodied = false, skeleton }: {
+export function WorldCanvas({ spec, children, tag, block, active = true, embodied = false, skeleton, on = true, scope }: {
   spec: SceneSpec; children?: ReactNode; tag?: (id: string) => string; block?: BlockScenery;
   /** false = mounted and built, but not drawing (the scene is hidden). */
   active?: boolean;
   /** The world: the player is a craft in the scene, the camera follows it, and everything drawn can be aimed at. */
   embodied?: boolean;
   skeleton?: SkeletonCell | null;
+  /** See Driver. */
+  on?: boolean; scope?: (key: string) => boolean;
 }) {
   const quality = useWorld((s) => s.quality);
   const box = useMemo<Box>(() => block?.box ?? { min: [-700, -420, -700], max: [700, 420, 700] }, [block]);
@@ -390,7 +398,7 @@ export function WorldCanvas({ spec, children, tag, block, active = true, embodie
       <ambientLight intensity={0.9} color="#B9A9E8" />
       <directionalLight position={[-420, 820, 380]} intensity={2.1} color="#FFEDF2" />
       <directionalLight position={[500, -780, -360]} intensity={0.7} color="#FF6D8E" />
-      <Driver spec={spec} embodied={embodied} />
+      <Driver spec={spec} embodied={embodied} on={on} scope={scope} />
       <Atmosphere box={box} />
       <Backdrop block={block} embodied={embodied} />
       <Field spec={spec} embodied={embodied} skeleton={skeleton} />

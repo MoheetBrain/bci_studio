@@ -22,7 +22,9 @@ import { SPEC, isContact, isUnit } from './CortexStage';
 import { DECODER_NAME, DecoderPicker, LevelSwitch } from './Dock';
 import { task, useTask } from './decoderTask';
 import { EXEMPLAR_ID, useExemplar } from './exemplar';
-import { BEATS, nextBeat, useJourney, type BeatId } from './journeyStore';
+import { BEATS, nextBeat, useJourney, type BeatId, MISSION_MODE } from './journeyStore';
+import { DEVICES, cue, useMission } from '../mission/mission';
+import { MissionNotes } from '../mission/MissionNotes';
 import { usePad } from './pad';
 
 const f1 = (v: number) => v.toFixed(1).replace('-', '−');
@@ -206,7 +208,7 @@ function ContactCard({ id, act, focusBtn }: { id: ContactId; act: HudActions; fo
 function Card({ act }: { act: HudActions }) {
   const sel = useWorld((s) => s.selected), select = useWorld((s) => s.select), level = useJourney((s) => s.level);
   const lab = useLab(), st = useTask(), ex = useExemplar();
-  if (!sel) return null;
+  if (!sel || sel.kind === 'device') return null;
   const c = workshopCircuit(0), close = <button type="button" className="j-x" onClick={() => select(null)} aria-label="Clear the selection" data-testid="card-close">×</button>;
   const focusBtn = <button type="button" className="j-btn" onClick={() => controller.act('focus')} data-testid="card-focus" title="Inspect: the camera leaves your craft to look at this. Your craft waits where it is.">Look at it <Key a="focus" /></button>;
   const part = sel.part && sel.part !== 'cell body' && sel.part !== 'contact' ? sel.part : '';
@@ -412,8 +414,8 @@ function AimTag() {
     return () => { hud.aim = null; };
   }, []);
   const same = hov && sel && hov.kind === sel.kind && hov.id === sel.id;
-  const part = hov?.part && hov.part !== 'cell body' && hov.part !== 'contact' ? hov.part : '';
-  const what = !hov ? '' : hov.kind === 'context' ? (hov.id === EXEMPLAR_ID ? 'Reconstructed neuron · no model' : 'Context neuron · no model') : hov.kind === 'landmark' ? 'Small vessel · landmark' : labelOf(hov.kind, hov.id).replace(/^./, (m) => m.toUpperCase());
+  const part = hov?.part && hov.part !== 'cell body' && hov.part !== 'contact' && hov.kind !== 'device' ? hov.part : '';
+  const what = !hov ? '' : hov.kind === 'context' ? (hov.id === EXEMPLAR_ID ? 'Reconstructed neuron · no model' : 'Context neuron · no model') : hov.kind === 'landmark' ? 'Small vessel · landmark' : hov.kind === 'device' ? `${labelOf(hov.kind, hov.id)} · ${DEVICES[hov.id]?.role ?? ''}` : labelOf(hov.kind, hov.id).replace(/^./, (m) => m.toUpperCase());
   return <div ref={ref} className="j-aimtag" data-testid="aim-tag" data-kind={hov?.kind ?? ''} data-id={hov?.id ?? ''} data-part={hov?.part ?? ''} aria-hidden="true" style={{ opacity: 0 }}>{hov && !tool && <span>{same ? '◉ ' : ''}{what}{part ? <em> · {part}</em> : null}</span>}</div>;
 }
 
@@ -557,6 +559,7 @@ function Move({ act }: { act: HudActions }) {
   );
 }
 export function labelOf(kind: string, id: string): string {
+  if (kind === 'device') return DEVICES[id]?.label ?? id;
   if (kind === 'link') return `connection ${id.replace('>', ' → ')}`;
   if (kind === 'landmark') return 'the vessel';
   if (kind === 'context') return id === EXEMPLAR_ID ? 'the reconstructed neuron' : 'a context neuron';
@@ -665,7 +668,8 @@ function InspectPanel({ onClose }: { onClose: () => void }) {
   const c = workshopCircuit(0), brainPlace = place === 'brain' || place === 'leaving';
   return (
     <div className="j-panel wide" role="dialog" aria-label="What is this, exactly?" data-testid="panel-model">
-      <header><h2>{brainPlace ? 'What this brain is' : station === 'circuit' ? 'The circuit, exactly' : 'The decoder task, exactly'}</h2><button type="button" className="j-x" onClick={onClose} aria-label="Close">×</button></header>
+      <header><h2>{brainPlace ? 'What this brain is' : place === 'bay' ? 'Mission 01, exactly' : station === 'circuit' ? 'The circuit, exactly' : 'The decoder task, exactly'}</h2><button type="button" className="j-x" onClick={onClose} aria-label="Close">×</button></header>
+      {MISSION_MODE && !brainPlace && <MissionNotes />}
       {brainPlace ? (
         <>
           <Entry id="atlas-surface" />
@@ -746,24 +750,31 @@ function Declaration({ onOk }: { onOk: () => void }) {
   );
 }
 
-export function Hud({ act, studio, setStudio }: { act: HudActions; studio: boolean; setStudio: (v: boolean) => void }) {
+/** Interface tones on or off. They confirm an action or a result; they are not the sound of anything neural. */
+function SoundToggle() {
+  const on = useMission((s) => s.sound);
+  return <button type="button" className="j-btn ghost" aria-pressed={on} onClick={() => { useMission.getState().patch({ sound: !on }); if (!on) setTimeout(() => cue('step'), 30); }} data-testid="btn-sound" title="Short tones that confirm a step, a reached target or a test result. Interface feedback only — not the sound of neural activity.">Sound {on ? 'on' : 'off'}</button>;
+}
+
+export function Hud({ act, studio, setStudio, mission = false }: { act: HudActions; studio: boolean; setStudio: (v: boolean) => void; /** Mission 01 is on screen: only what it does not show itself is drawn here. */ mission?: boolean }) {
   const place = useJourney((s) => s.place), station = useJourney((s) => s.station), declared = useJourney((s) => s.declared), resume = useJourney((s) => s.resume), visited = useJourney((s) => s.visited);
   const panel = useWorld((s) => s.panel), setPanel = useWorld((s) => s.setPanel), captured = useWorld((s) => s.ctl.captured), cutaway = useWorld((s) => s.ctl.cutaway), padAim = useWorld((s) => s.ctl.pad);
-  const inCortex = place === 'cortex';
+  const inCortex = place === 'cortex', flying = inCortex || place === 'bay', level = useJourney((s) => s.level);
   return (
     <>
       <header className="j-top">
-        <div className="j-left"><Where act={act} /><Running /></div>
+        <div className="j-left">{!mission && <><Where act={act} /><Running /></>}</div>
         <div className="j-right">
           {inCortex && <LevelSwitch />}
           <button type="button" className={`j-btn${panel === 'model' ? ' on' : ''}`} onClick={() => setPanel(panel === 'model' ? null : 'model')} data-testid="btn-model" title="Equations, parameters, units, sources — and what is measured versus drawn">What is this?</button>
-          {inCortex && <button type="button" className={`j-btn${panel === 'controls' ? ' on' : ''}`} onClick={() => setPanel(panel === 'controls' ? null : 'controls')} data-testid="btn-controls">Controls <Key a="help" /></button>}
+          {flying && <button type="button" className={`j-btn${panel === 'controls' ? ' on' : ''}`} onClick={() => setPanel(panel === 'controls' ? null : 'controls')} data-testid="btn-controls">Controls <Key a="help" /></button>}
+          {mission && <SoundToggle />}
           <button type="button" className={`j-btn ghost${studio ? ' on' : ''}`} onClick={() => setStudio(!studio)} aria-haspopup="menu" aria-expanded={studio} data-testid="btn-studio">Studio ▾</button>
           {studio && <StudioMenu onClose={() => setStudio(false)} />}
         </div>
       </header>
 
-      {place === 'brain' && (
+      {place === 'brain' && !mission && (
         <div className="j-cta" data-testid="cta">
           <h1>Hamiltonian Neuroverse</h1>
           <div className="j-row centre">
@@ -776,15 +787,17 @@ export function Hud({ act, studio, setStudio }: { act: HudActions; studio: boole
       )}
       {place === 'brain' && <RegionCard act={act} />}
 
-      {inCortex && <Move act={act} />}
-      {inCortex && station === 'circuit' && <Card act={act} />}
-      {inCortex && station === 'array' && <div className="j-rightcol"><CursorPanel /><Card act={act} /></div>}
-      {inCortex && (captured || padAim) && <div className="j-reticle" aria-hidden="true" data-testid="reticle"><i /></div>}
-      {inCortex && <AimTag />}
+      {inCortex && !mission && <Move act={act} />}
+      {inCortex && !mission && station === 'circuit' && <Card act={act} />}
+      {inCortex && !mission && station === 'array' && <div className="j-rightcol"><CursorPanel /><Card act={act} /></div>}
+      {/* in the mission the full card of a cell or a contact belongs to the deeper levels of explanation */}
+      {inCortex && mission && level === 'inspect' && <Card act={act} />}
+      {flying && (captured || padAim) && <div className="j-reticle" aria-hidden="true" data-testid="reticle"><i /></div>}
+      {flying && <AimTag />}
       {inCortex && cutaway && <div className="j-cut" role="status" data-testid="cutaway">Display cutaway: tissue this close to the camera is faded so you can see. Nothing in a model changed.</div>}
-      {inCortex && station === 'array' && !declared && <Declaration onOk={() => useJourney.getState().set({ declared: true })} />}
+      {inCortex && !mission && station === 'array' && !declared && <Declaration onOk={() => useJourney.getState().set({ declared: true })} />}
 
-      <div className="j-mid"><Notice /><Guide act={act} /></div>
+      <div className="j-mid"><Notice />{!mission && <Guide act={act} />}</div>
 
       {panel === 'controls' && <ControlsPanel onClose={() => setPanel(null)} />}
       {panel === 'model' && <InspectPanel onClose={() => setPanel(null)} />}

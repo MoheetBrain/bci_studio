@@ -16,6 +16,7 @@
   .jc-view:active { cursor: grabbing; }
   .journey.captured .jc-view { cursor: none; }
   .jc-view canvas { display: block; outline: none; }
+  .jc-stage { position: absolute; inset: 0; } .jc-stage.off { visibility: hidden; pointer-events: none; }
   .jc-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 46%, rgba(5, 4, 12, 0) 55%, rgba(4, 3, 10, .58) 100%); }
 
   .jb-layer { transition: opacity .4s ease; }

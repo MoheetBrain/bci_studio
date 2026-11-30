@@ -156,6 +156,8 @@ export class FlightController {
   private spheresOf: PickBody[] | null = null;
   private off: Array<() => void> = [];
 
+  /** The element the controller listens on (null while it is attached to none). */
+  get element(): HTMLElement | null { return this.dom; }
   attach(dom: HTMLElement): void {
     this.detach();
     this.dom = dom;

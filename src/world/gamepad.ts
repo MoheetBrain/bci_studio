@@ -174,15 +174,15 @@ export const PAD_HELP: Array<{ group: string; rows: Array<[PadControl[], string]
     [['north'], 'Third / first person'],
   ] },
   { group: 'Point and act', rows: [
-    [['south'], 'Select what the centre mark is on · put down the contact in hand · hold on a contact’s arrow to drag it'],
+    [['south'], 'Select what the centre mark is on · again on the selected thing: use it · put down the contact in hand · hold on a contact’s arrow to drag it'],
     [['east'], 'Back: put away, leave Inspect or Decoder Pilot, deselect'],
-    [['left', 'right'], 'P1 / P2: take it in hand (again: put it away)'],
+    [['left', 'right'], 'Change the value of what is selected (a spike’s time, the array’s distance, the threshold, the decoder) · with nothing to change: contact P1 / P2 in hand'],
     [['up'], 'Inspect the selection / back to your craft'],
     [['ls'], 'Overview of the block'],
     [['rs'], 'Show / hide these controls'],
   ] },
   { group: 'Places and models', rows: [
-    [['view'], 'Go to the other place (circuit ↔ array) · hold: back out to the whole brain'],
+    [['view'], 'Go to the other place (circuit ↔ array; from the bay: back into the tissue) · hold: back out to the whole brain'],
     [['menu'], 'Decoder Pilot on / off — the left stick is then your intent (part-way = slow)'],
     [['down'], 'Pause / run the model'],
   ] },

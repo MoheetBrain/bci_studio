@@ -1,4 +1,6 @@
-// End-to-end test of the integrated world (#/world), in a real Chrome against the production build.
+// End-to-end test of the integrated world in its free-exploration form (#/world/free), in a real Chrome against the
+// production build. Mission 01 lives at #/world and is tested by tests/e2e/mission.mjs; everything this suite checks —
+// flight, pointing, the two models, the contacts, the controller — is the code the mission runs on.
 //
 //   npm run build && node tests/e2e/world.mjs            (HEADED=1 to watch)
 //
@@ -79,7 +81,7 @@ const taskNow = () => page.evaluate(() => { const t = window.__task.task.cur, s 
 const cellPos = (id) => page.evaluate((k) => { const c = window.__journey.spec.cells.find((x) => x.id === k) ?? window.__journey.spec.sites.find((x) => x.id === k); return c.pos; }, id);
 const active = () => page.evaluate(() => { const a = document.activeElement; return !a || a === document.body ? 'page' : a.closest('[data-world-view]') ? 'world' : (a.getAttribute('data-testid') ?? a.tagName); });
 const settle = () => page.waitForFunction(() => !window.__world.controller.transitioning, null, { timeout: 8000 });
-const fresh = async () => { await page.goto(`${BASE}/#/world`); await page.evaluate(() => { localStorage.removeItem('hbci.world.journey.v1'); localStorage.removeItem('hbci.world.journey.v2'); localStorage.removeItem('hbci.world.pad'); localStorage.removeItem('hbci.world.keys.v1'); }); await page.reload(); await page.waitForSelector(`${T('brain-stage')}[data-ready="1"]`, { timeout: 30000 }); await wait(700); };
+const fresh = async () => { await page.goto(`${BASE}/#/world/free`); await page.evaluate(() => { localStorage.removeItem('hbci.world.journey.v1'); localStorage.removeItem('hbci.world.journey.v2'); localStorage.removeItem('hbci.world.pad'); localStorage.removeItem('hbci.world.keys.v1'); }); await page.reload(); await page.waitForSelector(`${T('brain-stage')}[data-ready="1"]`, { timeout: 30000 }); await wait(700); };
 const goIn = async (button = 'enter') => { await page.click(T(button)); await page.waitForSelector(`${T('journey')}[data-place="cortex"]`, { timeout: 20000 }); await page.waitForFunction(() => window.__world.rt.frames > 8, null, { timeout: 20000 }); await settle(); await wait(500); };
 /** Fly with keys only when the world has the keyboard: press on empty scene first (top middle, away from every panel). */
 const worldFocus = () => page.evaluate(() => document.querySelector('[data-world-view]').focus());
@@ -98,7 +100,7 @@ const steer = async (ms) => {
 };
 
 // ══ the entrance ════════════════════════════════════════════════════════════════════════════════════════════════
-await step('1 entrance: #/world opens on the whole brain with one obvious action — no chooser, no questionnaire, no page scroll', async () => {
+await step('1 entrance: #/world/free opens on the whole brain with one obvious action — no chooser, no questionnaire, no page scroll', async () => {
   const t0 = Date.now();
   await fresh();
   const loadMs = Date.now() - t0;
@@ -506,7 +508,7 @@ await step('15 the engineering behind it stays reachable and honest: the bypasse
   await page.click(T('open-experiment')); await wait(900);
   const ws = await page.evaluate(() => document.querySelector('.shell')?.getAttribute('data-workspace'));
   eq(ws, 'experiment', 'the Experiment scene (full chain) opened');
-  await page.goto(`${BASE}/#/world`); await page.reload(); await page.waitForSelector(`${T('brain-stage')}[data-ready="1"]`, { timeout: 30000 }); await wait(500);
+  await page.goto(`${BASE}/#/world/free`); await page.reload(); await page.waitForSelector(`${T('brain-stage')}[data-ready="1"]`, { timeout: 30000 }); await wait(500);
   return 'chain strip and panel name the bypassed stages; the Experiment scene opens from the panel';
 });
 
@@ -583,7 +585,7 @@ await step('18 the studio is still there: a discreet menu opens the atlas, and t
 });
 
 await step('19 reduced motion: going in is a cut, not a flight', async () => {
-  await page.goto(`${BASE}/#/world`); await page.waitForSelector(`${T('brain-stage')}[data-ready="1"]`, { timeout: 30000 }); await wait(400);
+  await page.goto(`${BASE}/#/world/free`); await page.waitForSelector(`${T('brain-stage')}[data-ready="1"]`, { timeout: 30000 }); await wait(400);
   await page.evaluate(() => window.__world.store.setState({ reducedMotion: true }));
   const t0 = Date.now();
   await page.click(T('enter')); await page.waitForSelector(`${T('journey')}[data-place="cortex"]`, { timeout: 8000 });
@@ -1214,7 +1216,7 @@ await browser.close();
 const errs = [...new Set(consoleErrors)].filter((e) => !/pointer ?lock|PointerLock|WrongDocumentError|SecurityError/i.test(e));
 const passed = results.filter((r) => r.ok).length;
 const report = [
-  'The world (#/world) — end-to-end test (embodied build: craft, whole-object pointing, placed contacts)',
+  'The world, free exploration (#/world/free; Mission 01 is at #/world and has its own suite, tests/e2e/mission.mjs) — end-to-end test (embodied build: craft, whole-object pointing, placed contacts)',
   `Run: ${new Date().toISOString()}   Build: production (vite preview)   Viewport: ${env.size}, device pixel ratio ${env.dpr}, ${process.env.HEADED ? 'visible window' : 'headless'}`,
   `Browser: ${env.ua}`,
   `Graphics: ${env.gpu}`,

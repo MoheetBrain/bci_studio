@@ -1,0 +1,127 @@
+/* Mission 01's interface: a few small pieces at the edges of the view, and the world in the middle. */
+@scope (.shell) to (.chip-studio-body) {
+  .place-bay .jc-layer { opacity: 1; pointer-events: auto; }
+  .place-bay .jb-layer.as-stage { opacity: 0; pointer-events: none; }
+  .place-bay .jc-vignette { background: radial-gradient(ellipse at 50% 46%, rgba(4, 6, 12, 0) 58%, rgba(3, 4, 9, .5) 100%); }
+
+  .m-hud { display: contents; --ink: #EAF0FA; --dim: #A9B6CB; --line: rgba(160, 185, 235, .26); --glass: rgba(8, 11, 20, .74); --cy: #7FE7FF; }
+  .m-hud > * { grid-area: 1 / 1; z-index: 5; min-width: 0; }
+  .m-hud p, .m-hud h1, .m-hud h2 { margin: 0; }
+  .m-cap { display: inline-block; min-width: 17px; padding: 0 5px; margin: 0 2px; border-radius: 5px; border: 1px solid rgba(200, 215, 245, .4); background: rgba(200, 215, 245, .12); font: 600 10.5px/16px var(--mono); color: #EEF3FC; text-align: center; white-space: nowrap; }
+  .m-fine { font-size: 11.5px; line-height: 1.45; color: var(--dim); }
+  .m-fine b { color: var(--ink); }
+  .m-kicker { font: 600 10.5px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: #C8D6F2; }
+  .m-kicker em { font-style: normal; text-transform: none; letter-spacing: 0; font-family: inherit; color: var(--dim); margin-left: 6px; }
+  .m-kicker em.st-live { color: #7FE7FF; } .m-kicker em.st-stand-in { color: #C9B8FF; } .m-kicker em.st-bypassed { color: #9AA6BA; }
+  .m-link { border: 0; background: none; padding: 0; color: #9FD0FF; font: inherit; font-size: 11.5px; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+  .m-link:hover { color: var(--cy); }
+
+  .m-btn { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--line); background: rgba(16, 22, 38, .82); color: var(--ink); font: 500 12.5px/1 inherit; cursor: pointer; white-space: nowrap; }
+  .m-btn:hover:not(:disabled) { border-color: rgba(127, 231, 255, .7); }
+  .m-btn:disabled { opacity: .42; cursor: default; }
+  .m-btn.primary { border-color: rgba(127, 231, 255, .6); background: rgba(20, 52, 66, .9); }
+  .m-btn.hero { min-height: 36px; padding: 0 16px; font-size: 14px; font-weight: 600; border-color: rgba(127, 231, 255, .8); background: linear-gradient(180deg, rgba(34, 86, 104, .96), rgba(18, 50, 64, .96)); box-shadow: 0 6px 24px rgba(40, 170, 210, .22); }
+  .m-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+  /* where you are and what to do next */
+  .m-obj { align-self: start; justify-self: start; margin: 12px 0 0 14px; width: min(430px, calc(100% - 28px)); display: grid; gap: 3px; pointer-events: none; text-shadow: 0 1px 10px rgba(0, 0, 0, .85); }
+  .m-obj > * { pointer-events: auto; }
+  .m-where { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; font-size: 11.5px; color: var(--dim); }
+  .m-where b { font: 600 11px/1.2 var(--mono); letter-spacing: .09em; text-transform: uppercase; color: #DCE6F8; }
+  .m-act { margin-top: 7px; font: 600 10.5px/1.3 var(--mono); letter-spacing: .08em; color: var(--cy); }
+  .m-goal { font-size: 19px; line-height: 1.22; font-weight: 600; color: #FFFFFF; letter-spacing: -.005em; }
+  .m-more { font-size: 12.5px; line-height: 1.45; color: #D2DBEA; max-width: 400px; }
+  .m-hint { font-size: 12px; line-height: 1.45; color: #FFE7C2; max-width: 400px; }
+  .m-hint i { font: 600 10px/1 var(--mono); font-style: normal; letter-spacing: .08em; text-transform: uppercase; padding: 2px 5px; margin-right: 4px; border-radius: 4px; background: rgba(255, 208, 138, .18); border: 1px solid rgba(255, 208, 138, .4); }
+  .m-pips { display: flex; align-items: center; gap: 4px; margin-top: 5px; }
+  .m-pips i { width: 15px; height: 4px; border-radius: 2px; background: rgba(200, 215, 245, .22); }
+  .m-pips i.done { background: #7CF5C4; } .m-pips i.now { background: #FFFFFF; box-shadow: 0 0 8px rgba(255, 255, 255, .7); } .m-pips i.drill:not(.done):not(.now) { background: rgba(255, 138, 155, .35); }
+  .m-pips .m-link { margin-left: 6px; }
+
+  /* the one result */
+  .m-result { align-self: start; justify-self: end; margin: 58px 14px 0 0; width: min(268px, calc(100% - 28px)); display: grid; gap: 5px; padding: 10px 12px 11px; border-radius: 13px; border: 1px solid var(--line); background: var(--glass); backdrop-filter: blur(9px); }
+  .m-big { font-size: 27px; line-height: 1.1; font-weight: 650; color: #FFFFFF; }
+  .m-big span { font-size: 12.5px; font-weight: 500; color: #C9D4E4; }
+  .m-stage { display: grid; gap: 5px; }
+  .m-stage dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 8px; margin: 0; font-size: 12px; line-height: 1.4; }
+  .m-stage dt { font: 600 10px/1.7 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: #9FB0C8; }
+  .m-stage dd { margin: 0; color: #E3EAF6; }
+  .m-thr { width: 100%; height: auto; display: block; border-radius: 8px; background: rgba(4, 6, 12, .55); }
+  .m-thr .bar { fill: #FFC56B; } .m-thr .noise { fill: rgba(143, 183, 255, .2); }
+  .m-thr .theta { stroke: #FFFFFF; stroke-width: 1.2; stroke-dasharray: 4 3; }
+  .m-thr text { font: 500 9.5px var(--mono); fill: #B9C6DA; } .m-thr text.v { fill: #FFE2B0; } .m-thr text.t { fill: #FFFFFF; } .m-thr text.n { fill: #8FB7FF; }
+  .m-feed { width: 132px; height: 132px; justify-self: center; }
+  .m-feed .table { fill: rgba(4, 6, 12, .6); stroke: rgba(111, 168, 232, .7); stroke-width: 1; }
+  .m-feed .target { fill: rgba(124, 245, 196, .18); stroke: #7CF5C4; stroke-width: 1.4; }
+  .m-feed .ghost { fill: none; stroke: #8FB7FF; stroke-width: 1.3; } .m-feed .dot { fill: #FFC56B; }
+
+  /* what is selected, and what it lets you do */
+  .m-ctx { align-self: end; justify-self: center; margin: 0 12px 14px; max-width: min(760px, calc(100% - 24px)); display: grid; justify-items: center; gap: 6px; padding: 8px 14px 9px; border-radius: 14px; border: 1px solid var(--line); background: var(--glass); backdrop-filter: blur(9px); }
+  .m-lead { font-size: 12.5px; color: #DCE5F3; text-align: center; }
+  .m-lead b { color: #FFFFFF; font-weight: 600; }
+  .m-role { color: var(--dim); }
+  .m-dot { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--cy); box-shadow: 0 0 8px var(--cy); vertical-align: 1px; }
+  .m-keys { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 12px; font-size: 11.5px; color: var(--dim); }
+  .m-keys > span { white-space: nowrap; }
+  .m-adjust { display: inline-flex; align-items: center; gap: 6px; }
+  .m-val { display: grid; justify-items: center; min-width: 118px; line-height: 1.15; }
+  .m-val small { font-size: 10px; color: var(--dim); } .m-val b { font-size: 15px; color: #FFFFFF; font-weight: 650; }
+
+  .m-skip { align-self: end; justify-self: end; margin: 0 14px 16px 0; }
+  /* while the keys are the intention, nothing is being aimed at */
+  .journey[data-context='pilot'] .j-aimtag, .journey[data-context='pilot'] .j-reticle { display: none; }
+
+  /* the assistant */
+  .m-says { margin-top: 8px; max-width: 420px; text-shadow: none; display: flex; gap: 9px; align-items: flex-start; padding: 8px 10px 9px 12px; border-radius: 12px; border: 1px solid rgba(255, 208, 138, .45); background: rgba(30, 22, 10, .9); }
+  .m-says i { flex: none; margin-top: 1px; font: 600 9.5px/1.6 var(--mono); font-style: normal; letter-spacing: .08em; text-transform: uppercase; color: #FFD08A; }
+  .m-says p { font-size: 12.5px; line-height: 1.45; color: #FFF3DF; }
+  .m-x { flex: none; border: 0; background: none; color: #FFD08A; font-size: 16px; line-height: 1; cursor: pointer; padding: 0 2px; }
+
+  /* the beginning, and the result */
+  .m-start, .m-outcome { align-self: end; justify-self: end; margin: 0 14px 22px 12px; width: min(410px, calc(100% - 24px)); display: grid; gap: 9px; padding: 16px 18px 15px; border-radius: 16px; border: 1px solid rgba(127, 231, 255, .34); background: linear-gradient(180deg, rgba(10, 16, 28, .93), rgba(7, 10, 19, .95)); backdrop-filter: blur(10px); box-shadow: 0 18px 60px rgba(0, 0, 0, .5); z-index: 8; }
+  .m-outcome { align-self: center; justify-self: center; width: min(560px, calc(100% - 24px)); margin: 0 12px; }
+  .m-eyebrow { font: 600 10.5px/1.3 var(--mono); letter-spacing: .12em; color: var(--cy); }
+  .m-start h1, .m-outcome h1 { font-size: 27px; line-height: 1.12; font-weight: 650; color: #FFFFFF; letter-spacing: -.01em; }
+  .m-outcome h1 { font-size: 22px; }
+  .m-brief { font-size: 13.5px; line-height: 1.5; color: #DDE5F2; }
+  .m-brief b { color: #FFC8A0; }
+  .m-versus { display: flex; align-items: center; gap: 14px; padding: 6px 0 2px; }
+  .m-versus > div { display: grid; gap: 1px; } .m-versus small { font: 600 10px/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+  .m-versus b { font-size: 34px; line-height: 1.05; font-weight: 700; color: #C9D4E4; } .m-versus .mine b { color: #7CF5C4; }
+  .m-versus span { font-size: 11.5px; color: var(--dim); } .m-versus > i { font-style: normal; font-size: 22px; color: var(--dim); }
+
+  .m-notes { display: grid; gap: 7px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid rgba(160, 185, 235, .2); }
+  .m-notes h3 { margin: 0; font-size: 13px; color: #F4F7FF; }
+  .m-notes .j-table th { white-space: nowrap; vertical-align: top; text-align: left; }
+  .m-drills { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 5px; }
+  .m-drills li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 11.5px; color: var(--dim); }
+  .m-drills .m-btn { min-width: 150px; justify-content: flex-start; }
+  .m-brain { align-self: end; justify-self: center; margin: 0 12px 26px; max-width: min(560px, calc(100% - 24px)); display: grid; justify-items: center; gap: 8px; padding: 10px 14px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--glass); backdrop-filter: blur(9px); text-align: center; font-size: 12.5px; color: #DCE5F3; }
+  .m-brain .m-row { justify-content: center; }
+
+  /* in the mission the classic header keeps only its right-hand side, and the notice sits above the context strip */
+  .journey.mission .j-mid { padding-bottom: 96px; max-width: min(620px, calc(100% - 24px)); }
+  /* Understand: the trace and one sentence. The transport and the long comparison belong to Inspect. */
+  .journey.mission[data-level='understand'] .j-dock [data-testid='transport'], .journey.mission[data-level='understand'] .j-dock .jd-why.extra { display: none; }
+  .journey.mission.place-brain .j-mid { padding-bottom: 120px; }
+  .journey.mission .j-card { margin-top: 58px; }
+  .journey.mission[data-level='understand'] .m-result, .journey.mission[data-level='inspect'] .m-result { margin-top: 58px; }
+  .journey.mission .j-card + .m-result, .journey.mission .m-result ~ .j-card { margin-top: 58px; }
+
+  /* a narrow pane: the objective keeps the left, the result the right; below 600 px the result gives way to the objective */
+  @media (max-width: 860px) {
+    .m-obj { margin-top: 50px; }
+    .m-goal { font-size: 17px; }
+    .m-obj { width: min(430px, calc(100% - 286px)); }
+    .m-result { margin: 50px 14px 0 0; width: 244px; }
+    .journey.mission .j-card { margin-top: 50px; }
+    .m-ctx { margin-bottom: 150px; }
+    .m-start, .m-outcome { align-self: end; justify-self: center; margin: 0 12px 150px; }
+    .m-brain { margin-bottom: 20px; }
+    .journey.mission .j-mid { padding-bottom: 236px; }
+  }
+  @media (max-width: 600px) {
+    .m-obj { width: calc(100% - 28px); }
+    .m-result { align-self: end; justify-self: end; margin: 0 14px 240px 0; }
+  }
+}

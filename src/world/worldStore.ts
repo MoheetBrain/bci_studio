@@ -11,7 +11,7 @@ export const TOYS: Array<{ id: ToyId; letter: 'A' | 'B' | 'C'; name: string; que
   { id: 'pilot', letter: 'C', name: 'Decoder pilot', question: 'Does getting a real control loop to work, breaking it and repairing it, make you want another go?', verb: 'Steer a cursor through a fitted decoder, break the loop, recover it two ways.' },
 ];
 /** What is selected or aimed at: the owner, and (where it has parts) the part that was pointed at. */
-export interface Selection { kind: 'cell' | 'context' | 'site' | 'link' | 'landmark'; id: string; part?: string }
+export interface Selection { kind: 'cell' | 'context' | 'site' | 'link' | 'landmark' | 'device'; id: string; part?: string }
 /** How much of the tissue is drawn: the readable exploration view, the denser context, or one thing on its own. */
 export type Reveal = 'explore' | 'dense' | 'isolate';
 export type Panel = null | 'controls' | 'model' | 'runs';

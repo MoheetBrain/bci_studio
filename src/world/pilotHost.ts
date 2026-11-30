@@ -2,11 +2,11 @@
 // that draws. Every request gets one reply; a calibration also sends progress and can be stopped between its steps
 // (a stopped calibration leaves the session exactly as it was). If a worker cannot be started the same code runs on
 // the main thread — identical numbers, just not off-thread.
-import { PilotSession, type PilotCalibration, type PilotCondition, type PilotDecoderId, type PilotEvaluation, type PilotExport, type PilotFault, type PilotSnapshot } from './model/pilot';
+import { PilotSession, type PilotCalibration, type PilotCondition, type PilotDecoderId, type PilotEvaluation, type PilotExport, type PilotFault, type PilotRig, type PilotSnapshot, type ReachTest } from './model/pilot';
 
-export interface PilotInfo { runId: string; seed: number; bin: number; decoderId: PilotDecoderId; cond: PilotCondition; calibration: PilotCalibration | null; evaluation: PilotEvaluation | null; hits: number; misses: number }
+export interface PilotInfo { runId: string; seed: number; bin: number; decoderId: PilotDecoderId; cond: PilotCondition; calibration: PilotCalibration | null; evaluation: PilotEvaluation | null; hits: number; misses: number; rig: PilotRig; /** The decoders were fitted under the present rig and condition. */ current: boolean; /** The last reach test, if one was run. */ test: ReachTest | null }
 export type PilotReq =
-  | { op: 'new'; seed: number } | { op: 'step'; code: number } | { op: 'calibrate' } | { op: 'cancel' }
+  | { op: 'new'; seed: number; rig?: Partial<PilotRig> } | { op: 'step'; code: number } | { op: 'rig'; rig: Partial<PilotRig> } | { op: 'test'; seed?: number } | { op: 'calibrate' } | { op: 'cancel' }
   | { op: 'fault'; fault: PilotFault } | { op: 'clear' } | { op: 'decoder'; id: PilotDecoderId } | { op: 'centre' } | { op: 'evaluate' }
   | { op: 'export' } | { op: 'import'; data: PilotExport };
 export interface PilotReply { info?: PilotInfo; snap?: PilotSnapshot; data?: PilotExport; matches?: boolean; cancelled?: boolean }
@@ -19,13 +19,15 @@ export type PilotHandler = (req: PilotReq, progress: (p: PilotProgress) => void)
 /** The session's logic, shared by the worker and the main-thread fallback. */
 export function makeHandler(): PilotHandler {
   let s = new PilotSession(7), busy = false, cancel = false;
-  const info = (): PilotInfo => ({ runId: s.runId, seed: s.seed, bin: s.bin, decoderId: s.decoderId, cond: s.cond, calibration: s.calibration, evaluation: s.evaluation, hits: s.hits, misses: s.misses });
+  const info = (): PilotInfo => ({ runId: s.runId, seed: s.seed, bin: s.bin, decoderId: s.decoderId, cond: s.cond, calibration: s.calibration, evaluation: s.evaluation, hits: s.hits, misses: s.misses, rig: s.rig, current: s.current, test: s.test });
   const breathe = () => new Promise<void>((r) => setTimeout(r, 0));
   return async (req, progress) => {
     if (req.op === 'cancel') { cancel = true; return {}; }
     if (busy) throw new Error('the session is calibrating');
     switch (req.op) {
-      case 'new': s = new PilotSession(req.seed); return { info: info() };
+      case 'new': s = new PilotSession(req.seed); if (req.rig) s.setRig(req.rig); return { info: info() };
+      case 'rig': s.setRig(req.rig); return { info: info() };
+      case 'test': s.reachTest(req.seed); return { info: info() };
       case 'step': return { snap: s.step(req.code) };
       case 'calibrate': {
         busy = true; cancel = false;

@@ -44,11 +44,18 @@ function Chooser() {
 
 /** `#/world` is the world itself; `#/world/dev` is the development chooser for the three earlier prototypes. */
 const isDev = () => typeof location !== 'undefined' && /^#\/world\/dev\b/.test(location.hash);
+const isFree = () => typeof location !== 'undefined' && /^#\/world\/free\b/.test(location.hash);
 
 export default function WorldWorkspace() {
   const toy = useWorld((s) => s.toy);
   const [dev, setDev] = useState(isDev);
-  useEffect(() => { const on = () => setDev(isDev()); window.addEventListener('hashchange', on); return () => window.removeEventListener('hashchange', on); }, []);
+  useEffect(() => {
+    // #/world is the mission, #/world/free the free exploration: each keeps its own saved record, read when the page
+    // loads — so a move from one to the other starts the page again
+    const free = isFree();
+    const on = () => { if (isFree() !== free && /^#\/world(\/free)?$/.test(location.hash)) { location.reload(); return; } setDev(isDev()); };
+    window.addEventListener('hashchange', on); return () => window.removeEventListener('hashchange', on);
+  }, []);
   useEffect(() => { if (toy && location.hash !== `#/world/${toy}`) history.replaceState(null, '', `#/world/${toy}`); }, [toy]);
   if (!toy && !dev) return <Suspense fallback={<div className="shell-loading cine" role="status">Opening the world…</div>}><div className="cine world-host"><Journey /></div></Suspense>;
   if (!toy) return <Chooser />;

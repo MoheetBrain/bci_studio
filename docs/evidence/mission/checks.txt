@@ -1,0 +1,62 @@
+Checks on feature/neuroverse-mission01 (working tree on top of 058cad6) — 2026-11-26T22:56:46Z
+Node v24.22.0 · macOS 27.0.1 · Apple M5 Ultra
+
+== npm run typecheck
+> bci-studio@0.5.0 typecheck
+> tsc -b --noEmit
+
+== npm test
+ℹ tests 178
+ℹ suites 0
+ℹ pass 178
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13264.66375
+
+== the mission's own unit tests (tests/world-mission.test.ts)
+✔ the rig: its defaults are the reference the surrogate always used, and its limits are the recording model’s own (2.199833ms)
+✔ distance acts through the 1/distance rule only: further away, every spike is smaller and fewer are counted (3.665375ms)
+✔ the threshold factor moves the thresholds at once, as multiples of the noise at calibration, and leaves the decoders alone (89.94525ms)
+✔ the reach test: deterministic, matched, and it leaves the live task exactly as it was (156.423292ms)
+✔ the baseline fails and a supported intervention passes — both computed, on the same trials (430.176334ms)
+✔ in a test the arm’s endpoint is moved by the decoder’s output and by nothing else (75.769292ms)
+✔ a session with rig changes replays exactly from its command log (312.045208ms)
+✔ the three fault drills, from a link at 45 µm: what breaks, and what brings it back (853.765875ms)
+✔ steps are ticked by facts, in any order, never taken back; the drill cannot come before the mission (0.345333ms)
+✔ what the assistant says follows from the result’s own numbers (230.614208ms)
+✔ the signal chain: every stage reads from the declared models, and says which stages the running task does not compute (0.465459ms)
+ℹ tests 11
+ℹ pass 11
+ℹ fail 0
+
+== npm run check:rtl
+✓ check:model
+  DEMO model vs RTL trace: 3200/3200 samples agree on all 9 fields; demo events=66, rtl events=66
+  PASS
+✓ check:v03
+  FEATURE internals: 4000/4000 samples agree on y, ysat, acc, cnt, done
+  FEATURE records: rtl=120 demo=120 all match (ch, ts, energy, sat)
+  RAW records: 4000 vs 4000 samples exact (value, channel, index)
+✓ check:v04
+  rtl_trace_v04.json: trained model · 3 frames
+    quantiser (L, x): 24/24 features agree
+    MLP (h, logits, class, margin): 3/3 inferences agree
+    CRC-32 of the 46 words: rtl 0xba6bf18d browser 0xba6bf18d match
+    engine latency = 18 cycles for every completed inference: yes
+    predictions matching an inference (frame, ts, class, margin): 3/3
+  rtl_trace_v04_real.json: trained model · 32 frames
+    quantiser (L, x): 256/256 features agree
+    MLP (h, logits, class, margin): 32/32 inferences agree
+    CRC-32 of the 46 words: rtl 0xba6bf18d browser 0xba6bf18d match
+    engine latency = 18 cycles for every completed inference: yes
+    predictions matching an inference (frame, ts, class, margin): 32/32
+
+== browser suites (production build, headless Chrome), run on this code
+   mission (#/world):            22 of 22 steps passed. Console errors: 0
+   free exploration (#/world/free): 32 of 32 steps passed. Report: docs/evidence/world/e2e-report.txt
+   prototypes (#/world/dev):     29 of 29 steps passed. Report: docs/evidence/neuroverse/e2e-report.txt
+   classic studio: 27/27 and experiment: 17 of 17 — as of 058cad6; NOT re-run (neither loads anything under src/world/)
+
+The game controller in the suites is simulated; no physical controller was connected by them.
