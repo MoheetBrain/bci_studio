@@ -143,7 +143,7 @@ function Field({ spec, embodied, skeleton }: { spec: SceneSpec; embodied: boolea
   useEffect(() => () => material.dispose(), [material]);
   useEffect(() => {
     const u = material.uniforms;
-    u.uAct.value = rt.act; u.uFlash.value = rt.flash; u.uDim.value = rt.dim;
+    u.uAct.value = rt.act; u.uFlash.value = rt.flash; u.uDim.value = rt.dim; u.uQuiet.value = rt.quiet;
     spec.cells.forEach((c, i) => { const t = TINTS[c.tint]; (u.uTint.value as Vector3[])[i].set(t.r, t.g, t.b); });
   }, [material, spec]);
   // generated cells keep their number among the generated ones: map it back to the scene's numbering once
@@ -200,6 +200,7 @@ function Backdrop({ block, embodied }: { block?: BlockScenery; embodied: boolean
   useEffect(() => () => dense?.geometry.dispose(), [dense]);
   useEffect(() => () => material.dispose(), [material]);
   useEffect(() => { material.uniforms.uContext.value = wantDense ? 1 : 0; }, [material, wantDense]);
+  useFrame(() => { material.uniforms.uQuietAll.value = rt.quietAll; });
   useEffect(() => {
     if (!embodied || !base) return;
     const bodies = base.bodies.map((p, i) => bodyOf('context', `ctx${i}`, base.proxies[i], p, base.radii[i]));
@@ -255,7 +256,7 @@ function Links({ spec, embodied }: { spec: SceneSpec; embodied: boolean }) {
       const mat = new MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.55, roughness: 0.5, transparent: true, opacity: 0.9 });
       const tube = new Mesh(new TubeGeometry(curve, 64, 0.95, 7), mat);
       const end = curve.getPoint(1), tan = curve.getTangent(1);
-      return [{ link: l, curve, mat, tube, end, tan }];
+      return [{ link: l, curve, mat, tube, end, tan, ia: spec.cells.findIndex((c) => c.id === l.from), ib: spec.cells.findIndex((c) => c.id === l.to) }];
     });
   }, [spec]);
   useEffect(() => () => built.forEach((b) => { b.tube.geometry.dispose(); b.mat.dispose(); }), [built]);
@@ -280,7 +281,8 @@ function Links({ spec, embodied }: { spec: SceneSpec; embodied: boolean }) {
     built.forEach((b, i) => {
       const on = rt.linkOn[i] > 0.5;
       const mark = selected?.kind === 'link' && selected.id === b.link.id ? 1 : hovered?.kind === 'link' && hovered.id === b.link.id ? 0.5 : cellSel && (b.link.from === cellSel || b.link.to === cellSel) ? 0.45 : 0;
-      b.mat.opacity = on ? 0.92 : 0.16; b.mat.emissiveIntensity = (on ? 0.55 : 0.1) + mark * 1.6;
+      const q = 1 - 0.85 * Math.max(rt.quiet[b.ia], rt.quiet[b.ib]);
+      b.mat.opacity = (on ? 0.92 : 0.16) * q; b.mat.emissiveIntensity = ((on ? 0.55 : 0.1) + mark * 1.6) * q;
     });
     for (let k = 0; k < PULSES; k++) {
       const pulse = rt.pulses[k], m = beads.meshes[k], b = pulse ? built[pulse.link] : undefined;

@@ -31,6 +31,8 @@ import { useTask } from './decoderTask';
 import { EXEMPLAR_ID, loadExemplar, useExemplar } from './exemplar';
 import { NEAR0_UM } from '../../experiment/model/motor';
 import { MissionStations } from '../mission/Stations';
+import { NavScene } from '../nav/NavScene';
+import { Focus } from '../nav/Focus';
 
 const CIRCUIT = workshopCircuit(0);
 /** Radius the reconstructed cell's body is drawn with, µm (the asset's own estimate, rounded). */
@@ -339,6 +341,8 @@ export function CortexStage({ active, on = true, mission = false }: { active: bo
       <ContactsLayer />
       <PlacePreview />
       {mission && <MissionStations />}
+      {mission && <NavScene place="cortex" />}
+      {mission && <Focus />}
     </WorldCanvas>
   );
 }

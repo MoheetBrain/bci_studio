@@ -4,7 +4,25 @@ Date: 2026-11-17. Branch `feature/brain-atlas-studio` in `~/bci_studio`, pushed 
 owner's request (no pull request opened, nothing merged, published or deployed). The owner confirmed on 2026-11-18
 that the studio stays in this repository. One engineering agent; no sub-agents or second model were used.
 
-## 000 · Mission 01, “Restore movement” — 2026-11-26 (read this first)
+## 0000 · Mission 01 reorganised as “First contact” — 2026-11-30 (read this first)
+
+Branch `feature/neuroverse-first-contact`, cut from `feature/neuroverse-mission01` @ `62cc1ad`.
+**Record: `docs/FIRST_CONTACT.md`** (music: `docs/AUDIO.md`). Entry point for a new session: `PROJECT_STATE.md`.
+The owner's brief allowed at most two subagents for this build; two were used (a read-only audit of the existing
+models; the audio module in its own files). Integration, design and verification were done by the one main agent.
+
+- The owner played “Restore movement” and reported it confusing (their report): a disorganised forest of neurons,
+  no sense of where to go or why. This build adds wayfinding (named destinations with beacons, an illuminated route,
+  a local map, a destinations list with direct travel, two gates), turns the whole brain into a labelled map with one
+  entrance and the bay into a headquarters, and re-sequences the mission into eight chapters with one question.
+- It adds almost no science: two small experiments that call existing models (a pulse into the Hodgkin–Huxley point
+  model; one spike through the existing ideal quantiser). Four models take part; none feeds another, and the game
+  says so at each crossing.
+- Committed on 2026-11-30 at the owner's request, in one commit. Not pushed, no pull request.
+- Not done: no person has played it; nothing new was tried on a physical controller by the agent; nobody has
+  listened to the music.
+
+## 000 · Mission 01, “Restore movement” — 2026-11-26
 
 Branch `feature/neuroverse-mission01`, cut from `feature/neuroverse-embodied` @ `058cad6`. **Record: `docs/MISSION01.md`.**
 One engineering agent; no sub-agents.

@@ -26,19 +26,21 @@ import { Driver } from '../WorldCanvas';
 import { useWorld } from '../worldStore';
 import { useTask } from '../journey/decoderTask';
 import { DECODER_NAME, feed, useMission } from './mission';
+import { BAY } from '../model/places';
+import { NavScene } from '../nav/NavScene';
 
 // ── where things are (1 unit is about a centimetre in this room) ────────────────────────────────────────────────
 const FLOOR = -110;
 export const BAY_BOUNDS = { min: [-560, -84, -400] as V3, max: [560, 240, 600] as V3 };
-export const BAY_HOME = { pos: [150, 6, 520] as V3, lookAt: [-70, 8, 20] as V3 };
+export const BAY_HOME = BAY.home;
 export const BAY_OVERVIEW = { pivot: [-60, 0, 40] as V3, dist: 900, az: 0.42, el: 0.36 };
-const SPECIMEN: V3 = [70, 34, -150];
-const TABLE: V3 = [-300, -34, 150];               // centre of the table top
+const SPECIMEN: V3 = BAY.specimen;
+const TABLE: V3 = BAY.table;               // centre of the table top
 const TABLE_HALF = 96, UNIT = TABLE_HALF / 1.15;  // the task's ±1.15 maps to the table's edge
 const SHOULDER: V3 = [TABLE[0], TABLE[1] + 34, TABLE[2] - TABLE_HALF - 22], LINK = 112, HAND_Y = TABLE[1] + 13;
 const BOARD: V3 = [TABLE[0], 62, TABLE[2] - TABLE_HALF - 92];
-const CONSOLE: V3 = [TABLE[0] + 176, -52, TABLE[2] + 60];
-const CHIP: V3 = [372, -42, 40];
+const CONSOLE: V3 = BAY.console;
+const CHIP: V3 = BAY.chip;
 /** Where the craft goes to watch the arm: further back in a narrow view, so that the table and the board both fit. */
 export function armView(aspect: number): { pos: V3; lookAt: V3 } {
   const back = aspect < 1 ? 1 + (1 - aspect) * 1.5 : 1;
@@ -392,6 +394,7 @@ export function BayStage({ active }: { active: boolean }) {
       <Console />
       <ChipStand />
       <LaunchPad />
+      <NavScene place="bay" />
       <Craft />
     </Canvas>
   );

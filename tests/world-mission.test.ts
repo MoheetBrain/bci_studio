@@ -7,8 +7,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { NEAR0_UM, N_CH, VMAX, layoutUnits, unitAmpUv } from '../src/experiment/model/motor.ts';
+import { defaultSetup, runWorkshop, workshopCircuit } from '../src/world/model/circuits.ts';
+import { DEST } from '../src/world/model/places.ts';
 import {
-  BASELINE, DRILLS, NO_FACTS, PASS_HITS, STAGES, STEPS, advance, better, currentStep, explainTest, faultOf, hintFor, missionDone, passes, readStage, summarise, unitsAt,
+  ACTS, BASELINE, DRILLS, MISSION, NO_FACTS, PASS_HITS, STAGES, STEPS, advance, better, currentStep, explainFor, explainTest, faultOf, firstLook, hintFor, missionDone, passes, readStage, summarise, unitsAt,
   type Facts, type TestSummary,
 } from '../src/world/model/mission.ts';
 import {
@@ -157,7 +159,7 @@ test('the three fault drills, from a link at 45 µm: what breaks, and what bring
 });
 
 test('steps are ticked by facts, in any order, never taken back; the drill cannot come before the mission', () => {
-  assert.deepEqual(STEPS.map((s) => s.id), ['see', 'enter', 'identify', 'timing', 'record', 'array', 'chain', 'calibrate', 'link', 'pilot', 'fault', 'recover']);
+  assert.deepEqual(STEPS.map((s) => s.id), ['see', 'enter', 'neuron', 'one', 'timing', 'record', 'chain', 'array', 'calibrate', 'link', 'pilot', 'fault', 'recover']);
   assert.deepEqual(advance({}, NO_FACTS), {});
   assert.equal(currentStep({})!.id, 'see');
   const pass: TestSummary = { hits: 8, targets: 8, meanTimeS: 1.5, fit: 0.6, rig: { nearUm: 60, threshK: 4.5 }, decoderId: 'linear', lost: 0, noiseUv: 7, drift: 0, current: true, meanRateHz: 20, digest: 'x' };
@@ -184,8 +186,50 @@ test('steps are ticked by facts, in any order, never taken back; the drill canno
   for (const s of STEPS) assert.ok(hintFor(s.id, NO_FACTS, BASELINE.rig).length > 20);
 });
 
+test('First contact: eight chapters in the order of the signal chain; every step has a place, a reason and an idea behind it', () => {
+  assert.equal(MISSION.title, 'First contact'); assert.match(MISSION.question, /information inside a biological neural system/);
+  assert.deepEqual(Object.keys(ACTS).map(Number), [1, 2, 3, 4, 5, 6, 7, 8]);
+  // chapters never go backwards, and every chapter has a step
+  for (let i = 1; i < STEPS.length; i++) assert.ok(STEPS[i].act >= STEPS[i - 1].act, STEPS[i].id);
+  assert.deepEqual([...new Set(STEPS.map((s) => s.act))], [1, 2, 3, 4, 5, 6, 7, 8]);
+  for (const s of STEPS) {
+    assert.ok(DEST[s.dest], `${s.id} is done at a destination that exists`);
+    assert.ok(s.why.length > 40 && s.more.length > 30 && s.goal.length > 10, s.id);
+    const e = explainFor(s.id);
+    assert.ok(e.title.length > 5 && e.text.length >= 2 && e.text.every((t) => t.length > 60), `${s.id} has an explanation of the idea`);
+  }
+  // where a step is done agrees with where its destination is
+  for (const s of STEPS) if (s.where !== 'either') assert.equal(DEST[s.dest].place === 'cortex' ? 'tissue' : 'bay', s.where === 'bay' ? 'bay' : 'tissue', s.id);
+  // the steps that teach a principle may be passed over on a later play-through; the ones that produce the result may not
+  assert.deepEqual(STEPS.filter((s) => s.skippable).map((s) => s.id), ['neuron', 'one', 'timing', 'record']);
+  // the new steps are ticked by their own facts
+  assert.deepEqual(advance({}, { ...NO_FACTS, apFired: true }), { neuron: true });
+  assert.deepEqual(advance({}, { ...NO_FACTS, sawOneInput: true }), { one: true });
+  assert.equal(currentStep({ see: true, enter: true })!.id, 'neuron');
+  assert.equal(currentStep({ see: true, enter: true, neuron: true, one: true, timing: true, record: true })!.id, 'chain', 'the chain is followed before the array is moved');
+});
+
+test('what the explanations say about the five-cell circuit is what the circuit computes', () => {
+  const c = workshopCircuit(0), ti = c.cells.findIndex((x) => x.id === 'T'), T = c.cells[ti];
+  const peak = (s: Partial<ReturnType<typeof defaultSetup>>) => { const r = runWorkshop({ ...defaultSetup(0), ...s }); let m = -Infinity; for (const v of r.v[ti]) m = Math.max(m, v); return { rise: m - T.el, fired: r.spikes[ti].length > 0 }; };
+  const need = T.vth - T.el;
+  assert.equal(need, 16, 'T needs 16 mV');
+  const one = peak({ bMs: null });
+  assert.ok(Math.abs(one.rise - 10) < 0.1 && !one.fired, `one input lifts T by ${one.rise.toFixed(2)} mV: “about 10 mV”, and it stays silent`);
+  assert.ok(Math.abs(peak({ aMs: null }).rise - one.rise) < 1e-6, 'either input alone does the same');
+  const both = peak({});
+  assert.ok(!both.fired && Math.abs(need - both.rise - 0.7) < 0.05, `at the start the two together are ${(need - both.rise).toFixed(2)} mV short: “0.7 mV short”`);
+  // “bring them within 10 ms of each other and T fires”
+  assert.equal(peak({ bMs: 20 }).fired, true); assert.equal(peak({ bMs: 20.25 }).fired, false);
+  assert.equal(peak({ bMs: 10 }).fired, true); assert.equal(peak({ bMs: 0 }).fired, true);
+  // the membrane time constant the explanation gives: C / g = 15 ms
+  assert.ok(Math.abs(T.cm / T.gl - 15) < 1e-9);
+});
+
 test('what the assistant says follows from the result’s own numbers', () => {
   const s = asFound(), base = sum(s);
+  // the first look at the baseline says what is seen and uses no term of the chain that has not been met yet
+  assert.match(firstLook(base), /^3 of 8\. /); assert.doesNotMatch(firstLook(base), /threshold|µV|contact|calibrat/);
   assert.match(explainTest(base, null), /^3 of 8\. The contacts counted about 0\.\d spikes a second each/);
   s.setRig({ nearUm: 60 });
   assert.match(explainTest(sum(s), base), /fitted for a different set-up/);

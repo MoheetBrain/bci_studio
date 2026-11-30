@@ -28,7 +28,7 @@ npm run preview      # http://127.0.0.1:5181  (also serves the search service)
 npm run check        # typecheck + 178 unit tests + the three model-versus-RTL checks
 npm run test:e2e     # production build, then the 27-step walkthrough in headless Chrome (also captures the screens)
 npm run test:e2e:experiment   # production build, then the 17-step acceptance test of the BCI experiment
-npm run test:e2e:mission      # production build, then the 22-step test of Mission 01 (#/world), played with a simulated controller
+npm run test:e2e:mission      # production build, then the 23-step test of Mission 01 (#/world), played with a simulated controller
 npm run test:e2e:world        # production build, then the 32-step test of the free exploration (#/world/free)
 npm run test:e2e:neuroverse   # production build, then the 29-step test of the three prototype toys (#/world/dev)
 node tests/e2e/perf.mjs      # opens a visible Chrome window for ~40 s; writes docs/evidence/performance.txt
@@ -39,26 +39,32 @@ npm run check:sources        # verifies every cited DOI against Crossref (needs 
 
 The browser tests drive the Chrome already installed on the machine (`playwright-core`, no browser download).
 
-## Mission 01 — Restore movement
+## Mission 01 — First contact
 
-`http://127.0.0.1:5180/#/world` — or “World” in the dock. (`docs/MISSION01.md` is its record.)
+`http://127.0.0.1:5180/#/world` — or “World” in the dock. (`docs/FIRST_CONTACT.md` is its record; it reorganises the
+earlier “Restore movement” mission, whose record is `docs/MISSION01.md`.)
 
-You are the operator of a virtual neuroprobe (the pearl craft) in a research bay. A virtual arm on the table is driven
-by a decoder that reads a **simulated** motor cortex, and it does not work: 3 of 8 targets. Fly to the brain, go in at
-the left precentral gyrus, and find out why:
+*How can information inside a biological neural system become useful information inside a computer?* You fly a
+virtual neuroprobe (the pearl craft) and follow one signal chain end to end, in eight chapters:
 
-- make a model cell fire by moving one input’s spike in time; record it with two contacts you place yourself;
-- fly through the **model boundary** to the electrode array — a different model, and the game says so;
-- move the array, follow a spike through the electronics (and see which stages the running task does not compute),
-  set the detection threshold, choose and calibrate a decoder;
-- run the **reach test** — the same 8 targets and the same noise as the baseline — until it gives 7 of 8;
-- go back to the bay and take the arm yourself: your stick is the intention, the decoder moves the arm;
-- then the fault drills: lost contacts, tuning drift, more noise.
+1. **Headquarters** — a virtual arm driven by a decoder that reads a **simulated** motor cortex misses most targets (3 of 8).
+2. **The brain is the map** — named atlas regions, one marked entrance (the left precentral gyrus).
+3. **The neuron** — send a pulse to a membrane model: too weak, nothing; strong enough, a spike.
+4. **The circuit** — one input alone, then two, then their timing: integration and threshold.
+5. **Record it** — two contacts beside two cells: the same spike, two sizes.
+6. **Follow the information** — the rail of stages above the electrode array; the “invisible spike” at the converter.
+7. **Decode and improve** — move the array, calibrate, pass the matched reach test (7 of 8).
+8. **Return** — through the uplink gate to the bay; your own intention moves the arm, through the decoder only.
 
-A step is done when a model says so, there is more than one way to pass, and every result is recomputed whenever you
-ask. A game controller works throughout: sticks fly, the centre mark aims, A selects and then uses, the d-pad changes
-the selected thing’s value. Everything is simulated: no signal comes from a person and nothing here is a clinical claim.
-Whether it is enjoyable has not been tested on anyone.
+Finding your way: every place has a **numbered beacon**; a line of cyan arrowheads (**the route**) leads to the place
+the present step is done at; a **local map** shows where you are; **G** (or View on a controller) lists every
+destination, with “guide me there” and — for places you have found — “take me there”. The route is guidance: it is not
+anatomy and no model reads it. **X** explains the idea behind the present step. Music is procedural and optional.
+
+A step is done when a model says so, and every result is recomputed whenever you ask. Four models take part (a membrane
+model, a five-cell circuit, a 24-unit population, and the atlas) and **none feeds another** — the game says so where
+you cross from one to the next. Everything is simulated: no signal comes from a person and nothing here is a clinical
+claim. Whether it is understandable or enjoyable has not been tested on anyone.
 
 ## The world (free exploration)
 
@@ -143,7 +149,8 @@ public/atlas/   atlas + specimen assets + licence                            doc
 ## Read next
 
 - `docs/HANDOVER.md` — what was built, what was reused, test results, limitations, next task.
-- `docs/MISSION01.md` — **Mission 01 (the current state)**: what the mission is, what decides its results, the measured consequences of every choice, what was read, what was checked and what was not; `docs/evidence/mission/` holds its test report and screens.
+- `docs/FIRST_CONTACT.md` — **Mission 01 “First contact” (the current state)**: the places, routes and chapters the mission is organised into, what is connected to what and what is not, what was checked and what was not; `docs/AUDIO.md` is the record of its music.
+- `docs/MISSION01.md` — the mission before it (“Restore movement”) — still the record of the rig, the reach test and the drills: what the mission is, what decides its results, the measured consequences of every choice, what was read, what was checked and what was not; `docs/evidence/mission/` holds its test report and screens.
 - `docs/EMBODIED.md` — the free exploration the mission runs on: the craft you fly, pointing at whole neurons, the reconstructed H01 neuron (CC BY 4.0), the two recording contacts you place and move; what was checked and what is untested.
 - `docs/WORLD.md` — the integrated world at `#/world`: what was built, the design decision, what was checked and measured, what is untested; `docs/evidence/world/` holds the test report, performance sample, screenshots and the recorded walkthrough.
 - `docs/NEUROVERSE.md` — the three prototype toys the world was built from: what was built, the models and their limits, what the checks found, what is still untested; `docs/NEUROVERSE_PLAYTEST.md` is the sheet for playing them; `docs/evidence/neuroverse/` holds the test report, performance sample, screenshots and recordings.

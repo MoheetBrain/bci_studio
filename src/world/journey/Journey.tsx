@@ -34,15 +34,20 @@ import { Hud, hud, labelOf, type HudActions } from './Hud';
 import { MISSION_MODE, flushSaved, savedReveal, useJourney } from './journeyStore';
 import { useShell } from '../../shell/shellStore';
 import { BAY_BOUNDS, BAY_HOME, BAY_OVERVIEW, BayStage, armView } from '../mission/Bay';
-import { MissionHud, type MissionActs } from '../mission/MissionHud';
+import { BENCHES, MissionHud, type MissionActs } from '../mission/MissionHud';
 import { adjustFor, boot, bootMission, deviceBound, feedFrame, hooks, nextDrill, replaying, startDrill, startReplay, stopReplay, syncMission, useFor, useMission } from '../mission/mission';
-import { BOUNDARY_Z } from '../mission/Stations';
-import { explainTest, summarise } from '../model/mission';
+import { ARRIVAL, ARRIVAL_GATE, BOUNDARY_Z, DEST, EXIT_GATE, passedGate, type DestId } from '../model/places';
+import { NavHud } from '../nav/NavHud';
+import { MENU, navFrame, hooks as navHooks, useNav } from '../nav/nav';
+import { audio } from '../audio/engine';
+import { firstLook, summarise } from '../model/mission';
 import { padNames, startPad } from './pad';
 import './journey.css';
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const ARRIVE_FROM = { pos: [HOME.pos[0] + 40, HOME.pos[1] + 330, HOME.pos[2] + 190] as V3 };
+/** The mission's craft comes in through the arrival ring, from behind it. */
+const MISSION_FROM = { pos: [ARRIVAL_GATE[0], ARRIVAL_GATE[1] + 40, ARRIVAL_GATE[2] + 40] as V3 };
 const poseAt = (v: { pos: V3; lookAt: V3 }) => ({ pos: v.pos, ...lookAt(v.pos, v.lookAt) });
 /** Mission 01 (the bay, the objectives, the small interface) or the free exploration it grew from. Decided when the page loads. */
 const MISSION = MISSION_MODE;
@@ -51,7 +56,7 @@ export default function Journey() {
   const place = useJourney((s) => s.place), station = useJourney((s) => s.station), level = useJourney((s) => s.level);
   const ctl = useWorld((s) => s.ctl), reduced = useWorld((s) => s.reducedMotion), reveal = useWorld((s) => s.reveal);
   const atlas = useAtlas((s) => s.status), tool = useLab((s) => s.tool);
-  const [preload, setPreload] = useState(false), [veil, setVeil] = useState<'none' | 'in' | 'hold'>('none'), [studio, setStudio] = useState(false), [veilSays, setVeilSays] = useState<'scale' | 'bay'>('scale');
+  const [preload, setPreload] = useState(false), [veil, setVeil] = useState<'none' | 'in' | 'hold'>('none'), [studio, setStudio] = useState(false), [veilSays, setVeilSays] = useState<'scale' | 'bay' | 'uplink'>('scale');
   const bayPose = useRef<ReturnType<typeof controller.pose> | null>(null);
   const view = useRef<HTMLDivElement | null>(null), busy = useRef(false), back = useRef<() => void>(() => undefined);
   const dragLooks = useJourney((s) => s.dragLooks), lookScale = useJourney((s) => s.lookScale);
@@ -91,6 +96,18 @@ export default function Journey() {
   useEffect(() => { controller.reducedMotion = reduced; }, [reduced]);
   // keys reach the rig and the models only while the tissue is what is on screen
   useEffect(() => { const flying = place === 'cortex' || place === 'bay'; controller.enabled = flying; if (!flying) controller.clearHeld(); controller.bounds = place === 'bay' ? BAY_BOUNDS : BLOCK; return () => { controller.enabled = true; }; }, [place]);
+  // ── atmosphere: the score follows the place; short cues mark a selection and an arrival. Not data (audio/engine.ts).
+  useEffect(() => {
+    if (!MISSION) return;
+    // a browser lets sound start only inside a gesture: the first key or click anywhere in the world
+    const unlock = () => audio.unlock();
+    window.addEventListener('pointerdown', unlock, true); window.addEventListener('keydown', unlock, true);
+    audio.resume();
+    navHooks.onArrive = (_d, first) => audio.sfx(first ? 'arrive' : 'nav');
+    const un = useWorld.subscribe((w, p) => { if (w.selected && (w.selected.id !== p.selected?.id || w.selected.kind !== p.selected?.kind)) audio.sfx('scan'); });
+    return () => { window.removeEventListener('pointerdown', unlock, true); window.removeEventListener('keydown', unlock, true); navHooks.onArrive = null; un(); audio.pause(); };
+  }, []);
+  useEffect(() => { if (MISSION) audio.setScene(ctl.context === 'pilot' ? 'pilot' : place === 'bay' ? 'bay' : place === 'cortex' ? 'cortex' : 'brain'); }, [place, ctl.context]);
   // the mission's session: the interface as found, its baseline measured, then the set-up the player had
   useEffect(() => { if (MISSION) void bootMission(); }, []);
   useEffect(() => { controller.dragLooks = dragLooks; controller.lookScale = lookScale; }, [dragLooks, lookScale]);
@@ -187,6 +204,7 @@ export default function Journey() {
   // ── the frame: exactly one model advances ──────────────────────────────────────────────────────────────────────
   useEffect(() => {
     let flown = 0, last: V3 | null = null, pointed = 0, sincePose = 0, sinceSync = 0, steered = 0, at: V3 | null = null;
+    const gate = { last: null as V3 | null, armed: false };
     // adaptive detail: if frames stay slow, draw less. Only ever downwards, and never anything a model depends on.
     const slow = { n: 0, over: 0, since: performance.now() };
     rt.frame = (wall) => {
@@ -201,6 +219,17 @@ export default function Journey() {
       // In the bay it runs only while the player has the arm: otherwise the arm rests.
       labFrame(wall, circuit && !bay); taskFrame(wall, bay ? controller.context === 'pilot' : !circuit && j.declared);
       dock.draw?.(); hud.draw?.(); hud.orient?.(); hud.aim?.();
+      if (MISSION && (j.place === 'cortex' || j.place === 'bay')) {
+        const p = controller.s.pos;
+        navFrame(wall, j.place, p, controller.s.yaw);
+        // the two gates of the tissue: flown through by the player (never by a guided glide that merely passes them)
+        if (j.place === 'cortex' && gate.last && !busy.current && controller.context === 'explore') {
+          if (passedGate(gate.last, p, EXIT_GATE, 74, 0, 1)) void act.current.uplink();
+          else if (gate.armed && !controller.auto && passedGate(gate.last, p, ARRIVAL_GATE, 70, 2, 1)) void act.current.leave();
+          if (p[2] < ARRIVAL_GATE[2] - 150) gate.armed = true;
+        }
+        gate.last = j.place === 'cortex' ? [p[0], p[1], p[2]] : null;
+      }
       if (MISSION) {
         feedFrame(wall);
         sinceSync += wall;
@@ -245,7 +274,7 @@ export default function Journey() {
   }), []);
   useEffect(() => { const j = useJourney.getState(); if (level !== 'observe' && j.beats.change && useLab.getState().lab.history.length > 1) j.tick('compare'); }, [level]);
   // the first change of a cause opens the linked trace once, so that the consequence can be read against the baseline
-  useEffect(() => useLab.subscribe((s, p) => { if (p.lab.history.length === 1 && s.lab.history.length === 2 && s.lab.setup !== p.lab.setup && useJourney.getState().level === 'observe' && !useJourney.getState().beats.compare) { useJourney.getState().set({ level: 'understand' }); useWorld.getState().say('The trace is open: your run against the baseline, on the same axes.'); } }), []);
+  useEffect(() => useLab.subscribe((s, p) => { if (!MISSION && p.lab.history.length === 1 && s.lab.history.length === 2 && s.lab.setup !== p.lab.setup && useJourney.getState().level === 'observe' && !useJourney.getState().beats.compare) { useJourney.getState().set({ level: 'understand' }); useWorld.getState().say('The trace is open: your run against the baseline, on the same axes.'); } }), []);
   // a contact in hand belongs to flying: it is put away by anything that takes the keys or the camera elsewhere
   useEffect(() => { if (tool && (ctl.context === 'pilot' || ctl.mode === 'orbit' || station !== 'circuit' || place !== 'cortex')) useLab.getState().setTool(null); }, [tool, ctl.context, ctl.mode, station, place]);
 
@@ -254,7 +283,7 @@ export default function Journey() {
     const A = controller.actions;
     A.pause = () => (useJourney.getState().station === 'circuit' ? togglePause() : setTaskPaused(!useTask.getState().paused));
     A.step = () => (useJourney.getState().station === 'circuit' ? stepOnce() : taskStep());
-    A.focus = () => { const s = useWorld.getState().selected; if (s && s.kind !== 'link') focusOn(s.kind, s.id); else useWorld.getState().say(useJourney.getState().place === 'bay' ? 'Select something first: the arm, the board, the brain.' : 'Select something first: click a neuron, a contact or an electrode.'); };
+    A.focus = () => { const s = useWorld.getState().selected; if (s && s.kind !== 'link') focusOn(s.kind, s.id); else if (MISSION && useMission.getState().started && controller.padAim) useMission.setState({ explain: !useMission.getState().explain }); else useWorld.getState().say(useJourney.getState().place === 'bay' ? 'Select something first: the arm, the board, the brain.' : 'Select something first: click a neuron, a contact or an electrode.'); };
     A.overview = () => { if (controller.orbitLabel === 'Overview') controller.returnToFlight(); else { releasePilot(); controller.overview(useJourney.getState().place === 'bay' ? BAY_OVERVIEW : SPEC.overview); } };
     A.help = () => useWorld.getState().setPanel(useWorld.getState().panel === 'controls' ? null : 'controls');
     A.context = pilot;
@@ -264,6 +293,8 @@ export default function Journey() {
     const stepBack = () => {
       const w = useWorld.getState(), j = useJourney.getState(), l = useLab.getState();
       if (MISSION) {
+        if (useNav.getState().menu) { useNav.getState().openMenu(false); return; }
+        { const mm = useMission.getState(); if (mm.explain || mm.bench || mm.log) { useMission.setState({ explain: false, bench: false, log: false }); return; } }
         if (useMission.getState().outcome) { useMission.setState({ outcome: false }); return; }
         if (replaying() && controller.context !== 'pilot') { stopReplay(); return; }
       }
@@ -285,6 +316,21 @@ export default function Journey() {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !controller.captureKey) stepBack(); };
     // on the whole brain: Enter goes in, the arrow keys turn it, + and − move closer and away, 0 is the opening view
     const enter = (e: KeyboardEvent) => {
+      if (MISSION && !focusIsElsewhere(e.target) && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const nav = useNav.getState();
+        if (nav.menu) {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') nav.moveMenu(e.key === 'ArrowDown' ? 1 : -1);
+          else if (e.key === 'Enter') menuAct.current('guide');
+          else if (e.code === 'KeyT') menuAct.current('travel');
+          else if (e.code === 'KeyG') nav.openMenu(false);
+          else return;
+          e.preventDefault(); e.stopImmediatePropagation();
+          return;
+        }
+        if (e.code === 'KeyX' && !e.repeat && useMission.getState().started) { useMission.setState({ explain: !useMission.getState().explain }); e.preventDefault(); return; }
+        if (e.code === 'KeyG' && !e.repeat) { nav.openMenu(true); controller.clearHeld(); e.preventDefault(); return; }
+        if (e.code === 'KeyN' && !e.repeat) { nav.patch({ guide: !nav.guide }); useWorld.getState().say(nav.guide ? 'Route hidden. The beacons and the map stay; N shows it again.' : 'Route shown.'); e.preventDefault(); return; }
+      }
       if (MISSION && useJourney.getState().place !== 'brain' && !focusIsElsewhere(e.target) && !e.metaKey && !e.ctrlKey && !e.altKey) {
         // Enter uses what is selected (or answers the card that is open); [ and ] change the value it shows
         if (e.key === 'Enter') { if (accept.current(false)) e.preventDefault(); return; }
@@ -300,14 +346,14 @@ export default function Journey() {
       else return;
       e.preventDefault();
     };
-    window.addEventListener('keydown', esc); window.addEventListener('keydown', enter);
+    window.addEventListener('keydown', esc); window.addEventListener('keydown', enter, true);
     const owner = () => { const o = controller.context === 'pilot' ? 'pilot' : focusIsElsewhere() ? 'interface' : 'observer'; if (useJourney.getState().owner !== o) useJourney.setState({ owner: o }); };
     const ownerSoon = () => setTimeout(owner, 0);
     // leaving the page: remember where the craft was, and write everything that is waiting to be stored
     const bye = () => { if (useJourney.getState().place === 'cortex') useJourney.getState().remember({ pose: controller.pose() }); flushSaved(); };
     document.addEventListener('focusin', owner); document.addEventListener('focusout', ownerSoon); window.addEventListener('pagehide', bye);
     return () => {
-      window.removeEventListener('keydown', esc); window.removeEventListener('keydown', enter); document.removeEventListener('focusin', owner); document.removeEventListener('focusout', ownerSoon); window.removeEventListener('pagehide', bye);
+      window.removeEventListener('keydown', esc); window.removeEventListener('keydown', enter, true); document.removeEventListener('focusin', owner); document.removeEventListener('focusout', ownerSoon); window.removeEventListener('pagehide', bye);
       for (const k of ['pause', 'step', 'focus', 'overview', 'help', 'context', 'tool', 'view'] as const) delete A[k];
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -327,6 +373,9 @@ export default function Journey() {
     takeTool: (id) => { if (MISSION && adjust.current(id === 'P1' ? -1 : 1)) return; act.current.takeTool(id); },
     accept: () => { if (MISSION) return accept.current(true); const j = useJourney.getState(); if (j.place !== 'cortex' || j.station !== 'array' || j.declared) return false; j.set({ declared: true }); return true; },
     say: (text) => useWorld.getState().say(text),
+    wake: () => audio.unlock(),
+    pointRegion: (r) => { const cur = useJourney.getState().hoverRegion; if (cur?.id !== r?.id) useJourney.setState({ hoverRegion: r ? { id: r.id, name: r.name } : null }); },
+    menu: MISSION ? { open: () => useNav.getState().menu, toggle: () => { const n = useNav.getState(); n.openMenu(!n.menu); if (!n.menu) audio.sfx('select'); }, move: (by) => { useNav.getState().moveMenu(by); audio.sfx('select'); }, act: (what) => menuAct.current(what) } : undefined,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), []);
 
@@ -342,21 +391,21 @@ export default function Journey() {
     setPreload(true);
     void startTask();
     const still = useWorld.getState().reducedMotion;
-    setVeilSays('scale'); setVeil('in');
+    setVeilSays('scale'); setVeil('in'); audio.sfx('depart');
     await Promise.all([brain.api?.dive(still) ?? Promise.resolve(), wait(still ? 500 : 1500)]);
     setVeil('hold');
     await wait(still ? 250 : 520);
     // the tissue: the craft comes down from above (the side of the surface) and settles beside the reconstructed neuron
     // — or flies back to where it was left. Either way it is the craft that moves, and the first movement key takes it over.
     const saved = resume ? j.resume : null;
-    const to = saved?.pose ?? poseAt(HOME);
-    controller.home(ARRIVE_FROM.pos, HOME.lookAt);
+    const to = saved?.pose ?? poseAt(MISSION ? ARRIVAL : HOME);
+    if (MISSION) controller.home(MISSION_FROM.pos, ARRIVAL.lookAt); else controller.home(ARRIVE_FROM.pos, HOME.lookAt);
     useJourney.getState().set({ place: 'cortex', visited: true, station: 'circuit' });
     if (MISSION && !useMission.getState().inTissue) useMission.getState().patch({ inTissue: true });
     setVeilSays('scale');
     setTaskPaused(true); replay();
     controller.glideTo(to, false);
-    setVeil('none');
+    setVeil('none'); audio.sfx('arrive');
     requestAnimationFrame(() => view.current?.focus({ preventScroll: true }));
     busy.current = false;
   }, []);
@@ -413,6 +462,52 @@ export default function Journey() {
     requestAnimationFrame(() => view.current?.focus({ preventScroll: true }));
     busy.current = false;
   }, []);
+  /** Through the uplink gate: from the tissue straight to the bay, where what was recorded is decoded and used. */
+  const uplink = useCallback(async () => {
+    const j = useJourney.getState();
+    if (busy.current || j.place !== 'cortex') return;
+    busy.current = true;
+    releasePilot(); controller.release(); controller.cancelManip(); useLab.getState().setTool(null);
+    // the craft is remembered at the recording array's viewpoint — not in the gate, where coming back would leave at once
+    const pose = poseAt(DEST['cx-recording'].view);
+    j.remember({ pose });
+    useJourney.setState({ resume: { lab: saveLab(useLab.getState().lab), pose, station: 'array' } });
+    const still = useWorld.getState().reducedMotion;
+    setVeilSays('uplink'); setVeil('hold'); audio.sfx('depart');
+    await wait(still ? 250 : 760);
+    setPaused(true); setTaskPaused(true);
+    j.tick('return');
+    useWorld.getState().select(null);
+    useJourney.setState({ place: 'bay', region: null, hoverRegion: null });
+    controller.setPose(poseAt(DEST['hq-decoder'].view)); controller.snapCamera();
+    await wait(still ? 200 : 520);
+    setVeil('none'); setVeilSays('scale'); audio.sfx('arrive');
+    requestAnimationFrame(() => view.current?.focus({ preventScroll: true }));
+    busy.current = false;
+  }, [releasePilot]);
+  /**
+   * Assisted travel: the craft is taken to a destination now — through the places in between when it is somewhere
+   * else. Offered for places the player has found. It moves the observer only; no model is touched by it.
+   */
+  const travel = useCallback(async (id: DestId) => {
+    const d = DEST[id];
+    stopReplay(); releasePilot();
+    for (let guard = 0; guard < 4; guard++) {
+      const here = useJourney.getState().place;
+      if (here === d.place || (d.place === 'brain' && here === 'brain')) break;
+      if (here === 'bay') await toBrain();
+      else if (here === 'brain') { if (d.place === 'bay') await toBay(); else await enter(false); }
+      else if (here === 'cortex') { if (d.place === 'bay') await uplink(); else await leave(); }
+      else await wait(300);
+    }
+    if (useJourney.getState().place !== d.place) return;
+    useNav.getState().setTarget(id, 'player');
+    if (d.place === 'brain') { brain.api?.face(ENTRY_ID); return; }
+    controller.glideTo(poseAt(d.view), false);
+    audio.sfx('nav');
+    view.current?.focus({ preventScroll: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [releasePilot]);
   /** Begin: show the problem. The arm, and the baseline test replayed on it. */
   const begin = useCallback(async () => {
     const m = useMission.getState();
@@ -423,7 +518,7 @@ export default function Journey() {
     await bootMission();
     const run = boot.baselineRun;
     if (run && !useMission.getState().sawBaseline && useJourney.getState().place === 'bay') {
-      startReplay(run, 'Baseline — the interface as found', true, () => { const mm = useMission.getState(); mm.patch({ sawBaseline: true, last: mm.last ?? summarise(run) }); mm.tell(explainTest(summarise(run), null)); syncMission(); });
+      startReplay(run, 'Baseline — the interface as found', true, () => { const mm = useMission.getState(); mm.patch({ sawBaseline: true, last: mm.last ?? summarise(run) }); mm.tell(firstLook(summarise(run))); syncMission(); });
     }
   }, []);
   /** Straight back to where the craft was left in the tissue (the brain is passed through, not stopped at). */
@@ -452,6 +547,8 @@ export default function Journey() {
   const accept = useRef<(aimed: boolean) => boolean>(() => false);
   accept.current = (aimed) => {
     const j = useJourney.getState(), m = useMission.getState();
+    if (m.bench) { hooks.studio(BENCHES[m.benchIndex].id); return true; }
+    if (m.explain || m.log) { useMission.setState({ explain: false, log: false }); return true; }
     if (m.outcome) { if (nextDrill()) void startDrill(); else useMission.setState({ outcome: false }); return true; }
     if (j.place === 'bay' && !m.started) { void begin(); return true; }
     if (j.place !== 'bay' && j.place !== 'cortex') return false;
@@ -461,9 +558,18 @@ export default function Journey() {
     use.run();
     return true;
   };
+  /** The list of destinations: guide to the marked row, or take the craft there (found places only). */
+  const menuAct = useRef<(what: 'guide' | 'travel') => void>(() => undefined);
+  menuAct.current = (what) => {
+    const nav = useNav.getState(), d = DEST[MENU[nav.menuIndex]];
+    if (what === 'travel') { if (d.place !== 'bay' && !nav.discovered[d.id] && d.id !== 'brain-motor') { useWorld.getState().say('Direct travel opens once you have found a place yourself. “Guide me there” draws the route.'); return; } nav.openMenu(false); void act.current.travel(d.id); return; }
+    nav.setTarget(d.id, 'player'); nav.patch({ guide: true }); nav.openMenu(false); audio.sfx('nav');
+    useWorld.getState().say(`Route to ${d.name}.`);
+  };
   const adjust = useRef<(by: 1 | -1) => boolean>(() => false);
   adjust.current = (by) => {
     const j = useJourney.getState();
+    if (useMission.getState().bench) { const n = BENCHES.length; useMission.setState({ benchIndex: (useMission.getState().benchIndex + by + n) % n }); audio.sfx('select'); return true; }
     if ((j.place !== 'bay' && j.place !== 'cortex') || controller.context === 'pilot') return false;
     const a = adjustFor(useWorld.getState().selected);
     if (!a) return false;
@@ -472,11 +578,11 @@ export default function Journey() {
   };
   useEffect(() => {
     hooks.toBrain = () => void toBrain(); hooks.pilot = pilot;
-    hooks.studio = () => useShell.getState().go('chip');
+    hooks.studio = (w) => useShell.getState().go((w as 'chip' | 'signal' | 'experiment' | 'decoder' | 'interface' | undefined) ?? 'chip');
   }, [toBrain, pilot]);
-  const mActs: MissionActs = { begin: () => void begin(), resume: () => void resumeMission(), toBrain: () => void toBrain(), toBay: () => void toBay(), enter: () => void enter(), pilot, hint: () => useMission.setState({ hint: true }) };
+  const mActs: MissionActs = { begin: () => void begin(), resume: () => void resumeMission(), toBrain: () => void toBrain(), toBay: () => void toBay(), enter: () => void enter(), pilot, hint: () => useMission.setState({ hint: true }), destinations: () => useNav.getState().openMenu(true) };
 
-  const acts: HudActions & { toBay: () => void; toBrain: () => void; resumeMission: () => void } = { enter: () => void enter(), leave: () => void leave(), resume: () => void enter(true), goStation, pilot, select, takeTool, placeAtArm, toBay: () => void toBay(), toBrain: () => void toBrain(), resumeMission: () => void resumeMission() };
+  const acts: HudActions & { toBay: () => void; toBrain: () => void; resumeMission: () => void; uplink: () => Promise<void>; travel: (id: DestId) => Promise<void> } = { uplink, travel, enter: () => void enter(), leave: () => void leave(), resume: () => void enter(true), goStation, pilot, select, takeTool, placeAtArm, toBay: () => void toBay(), toBrain: () => void toBrain(), resumeMission: () => void resumeMission() };
   const act = useRef(acts);
   act.current = acts;
 
@@ -501,19 +607,22 @@ export default function Journey() {
         <div className="jc-vignette" aria-hidden="true" />
       </div>
       <div className={`jb-layer as-${brainAs}`} data-testid="brain-layer" data-as={brainAs}>
-        <BrainStage mode={brainAs} active={place !== 'cortex' && place !== 'bay'} />
+        <BrainStage mode={brainAs} active={place !== 'cortex' && place !== 'bay'} labels={MISSION} />
         {brainAs === 'stage' && <div className="jb-lens" aria-hidden="true" />}
         {brainAs === 'map' && <button type="button" className="jb-mapbtn" onClick={() => void leave()} data-testid="map" title="Back out to the whole brain. Your experiment and your contacts stay as they are."><span>You are here · back to the brain</span></button>}
       </div>
       <div className={`j-veil ${veil}`} aria-hidden={veil === 'none'} data-testid="veil" data-veil={veil}>
         <div className="j-veil-text">
-          {veilSays === 'bay'
+          {veilSays === 'uplink'
+            ? <><p className="j-scale"><span>the tissue</span><i>→</i><b>the bay</b></p><p>Eight streams of spike counts leave the tissue. In the bay a <b>decoder</b> turns them into a movement — that part is engineering, not biology.</p></>
+            : veilSays === 'bay'
             ? <><p className="j-scale"><span>the bay</span><i>↔</i><b>the atlas brain</b></p><p>The bay is a staging room of this game. The brain is the atlas: <b>measured</b> anatomy, at its own scale.</p></>
             : <><p className="j-scale"><span>15 cm</span><i>→</i><span>1 mm</span><i>→</i><b>100 µm</b></p><p>The atlas ends at the surface. What follows is an <b>illustrative</b> block of cortex with models running in it — not cells from this brain.</p></>}
         </div>
       </div>
       <Hud act={act.current} studio={studio} setStudio={setStudio} mission={MISSION} />
       {MISSION && <MissionHud act={mActs} />}
+      {MISSION && <NavHud place={place === 'bay' || place === 'cortex' || place === 'brain' ? place : null} act={{ travel: (id) => void travel(id) }} />}
       {/* in the mission the traces and their transport belong to the deeper levels of explanation */}
       {inCortex && (!MISSION || level !== 'observe') && <Dock onPilot={pilot} />}
     </div>

@@ -36,6 +36,15 @@
   .jb-map canvas { pointer-events: none; }
   /* the frame's edges are slightly out of focus; the middle, where things are inspected, never is */
   .jb-lens { position: absolute; inset: 0; pointer-events: none; backdrop-filter: blur(5px); mask-image: radial-gradient(ellipse 74% 78% at 50% 47%, transparent 62%, #000 100%); }
+  /* names on the whole brain: the atlas's own labels (anatomy). The entrance is the one place with something to enter. */
+  .jb-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .jb-label { position: absolute; left: 0; top: 0; display: inline-flex; align-items: center; gap: 5px; margin: -9px 0 0 -4px; padding: 1px 7px 1px 3px; border-radius: 999px; background: rgba(6, 8, 16, .58); border: 1px solid rgba(200, 215, 245, .22); color: #E3EAF6; font-size: 11px; line-height: 1.45; white-space: nowrap; transition: opacity .25s; will-change: transform; text-shadow: 0 1px 4px #000; }
+  .jb-label i { width: 6px; height: 6px; border-radius: 50%; background: #E3EAF6; box-shadow: 0 0 0 2px rgba(6, 8, 16, .6); }
+  .jb-label.enter { padding: 2px 10px 2px 3px; background: rgba(8, 30, 40, .9); border-color: #9CF6FF; color: #FFFFFF; font-size: 12.5px; font-weight: 600; box-shadow: 0 0 24px rgba(156, 246, 255, .35); z-index: 2; }
+  .jb-label.enter i { display: none; }
+  .jb-label.enter b { display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; background: #9CF6FF; color: #062028; font: 700 11px/1 var(--mono); }
+  .jb-label.enter em { font-style: normal; font-weight: 500; font-size: 10.5px; color: #BFEFFF; }
+  @media (max-width: 860px) { .jb-label { font-size: 10px; } .jb-label.enter { font-size: 11.5px; } .jb-label.enter em { display: none; } }
   .jb-mapbtn { position: absolute; inset: 0; border: 0; background: none; cursor: pointer; display: grid; align-items: end; padding: 0; color: #DDE5F5; font: inherit; }
   .jb-mapbtn span { padding: 4px 6px; font-size: 10.5px; background: linear-gradient(0deg, rgba(6, 7, 16, .9), rgba(6, 7, 16, 0)); text-align: left; }
   .jb-mapbtn:hover span { color: #7FE7FF; }

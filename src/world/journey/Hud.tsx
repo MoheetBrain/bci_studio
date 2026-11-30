@@ -23,7 +23,8 @@ import { DECODER_NAME, DecoderPicker, LevelSwitch } from './Dock';
 import { task, useTask } from './decoderTask';
 import { EXEMPLAR_ID, useExemplar } from './exemplar';
 import { BEATS, nextBeat, useJourney, type BeatId, MISSION_MODE } from './journeyStore';
-import { DEVICES, cue, useMission } from '../mission/mission';
+import { DEVICES } from '../mission/mission';
+import { AudioBar } from '../mission/MissionHud';
 import { MissionNotes } from '../mission/MissionNotes';
 import { usePad } from './pad';
 
@@ -584,6 +585,15 @@ function ControlsPanel({ onClose }: { onClose: () => void }) {
   };
   useEffect(() => () => { controller.captureKey = null; }, []);
   const gp = usePad();
+  const navHelp = MISSION_MODE ? (
+    <section className="j-gamepad" data-testid="nav-help">
+      <h3>Finding your way (the mission)</h3>
+      <div className="j-keys"><section>
+        {([['G', 'Destinations: every place, with “guide me there” and “take me there”'], ['N', 'Show / hide the route in the world'], ['X', 'Explain the idea behind the present step'], ['Enter', 'Use the selected thing · answer the open card'], ['[ ]', 'Change the selected thing’s value'], ['↑ ↓ · T', 'In the destinations list: choose · take me there']] as const).map(([k, what]) => <div key={k} className="j-key-row pad"><span>{what}</span><span className="j-padcaps"><kbd>{k}</kbd></span></div>)}
+      </section></div>
+      <p className="j-fine">The cyan arrowheads, the numbered beacons and the local map are guidance. They are not anatomy and no model reads them.</p>
+    </section>
+  ) : null;
   const padHelp = (
     <section className="j-gamepad" data-testid="pad-help" data-connected={gp.connected ? '1' : '0'} data-family={gp.family}>
       <h3>Game controller</h3>
@@ -604,6 +614,7 @@ function ControlsPanel({ onClose }: { onClose: () => void }) {
   return (
     <div className="j-panel" role="dialog" aria-label="Controls" data-testid="panel-controls">
       <header><h2>Controls</h2><button type="button" className="j-x" onClick={onClose} aria-label="Close">×</button></header>
+      {navHelp}
       {gp.connected && padHelp}
       <ul className="j-list">
         <li><b>You</b> are the pearl craft. The movement keys fly it; the camera follows it (<Key a="view" /> looks out of it instead). It is a way of getting about: it records nothing and touches nothing.</li>
@@ -750,12 +761,6 @@ function Declaration({ onOk }: { onOk: () => void }) {
   );
 }
 
-/** Interface tones on or off. They confirm an action or a result; they are not the sound of anything neural. */
-function SoundToggle() {
-  const on = useMission((s) => s.sound);
-  return <button type="button" className="j-btn ghost" aria-pressed={on} onClick={() => { useMission.getState().patch({ sound: !on }); if (!on) setTimeout(() => cue('step'), 30); }} data-testid="btn-sound" title="Short tones that confirm a step, a reached target or a test result. Interface feedback only — not the sound of neural activity.">Sound {on ? 'on' : 'off'}</button>;
-}
-
 export function Hud({ act, studio, setStudio, mission = false }: { act: HudActions; studio: boolean; setStudio: (v: boolean) => void; /** Mission 01 is on screen: only what it does not show itself is drawn here. */ mission?: boolean }) {
   const place = useJourney((s) => s.place), station = useJourney((s) => s.station), declared = useJourney((s) => s.declared), resume = useJourney((s) => s.resume), visited = useJourney((s) => s.visited);
   const panel = useWorld((s) => s.panel), setPanel = useWorld((s) => s.setPanel), captured = useWorld((s) => s.ctl.captured), cutaway = useWorld((s) => s.ctl.cutaway), padAim = useWorld((s) => s.ctl.pad);
@@ -768,7 +773,7 @@ export function Hud({ act, studio, setStudio, mission = false }: { act: HudActio
           {inCortex && <LevelSwitch />}
           <button type="button" className={`j-btn${panel === 'model' ? ' on' : ''}`} onClick={() => setPanel(panel === 'model' ? null : 'model')} data-testid="btn-model" title="Equations, parameters, units, sources — and what is measured versus drawn">What is this?</button>
           {flying && <button type="button" className={`j-btn${panel === 'controls' ? ' on' : ''}`} onClick={() => setPanel(panel === 'controls' ? null : 'controls')} data-testid="btn-controls">Controls <Key a="help" /></button>}
-          {mission && <SoundToggle />}
+          {mission && <AudioBar />}
           <button type="button" className={`j-btn ghost${studio ? ' on' : ''}`} onClick={() => setStudio(!studio)} aria-haspopup="menu" aria-expanded={studio} data-testid="btn-studio">Studio ▾</button>
           {studio && <StudioMenu onClose={() => setStudio(false)} />}
         </div>

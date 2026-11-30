@@ -13,7 +13,8 @@ import { Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { Color, type Group, type Mesh, type MeshStandardMaterial } from 'three';
 import type { PickBody, V3 } from '../flight';
-import { ARRAY_CENTRE, HOME } from '../model/layout';
+import { ARRAY_CENTRE } from '../model/layout';
+import { ARRIVAL_GATE, BOUNDARY as BOUNDARY_AT, BOUNDARY_Z as BOUNDARY_AT_Z, EXIT_GATE } from '../model/places';
 import { STAGES, type Stage } from '../model/mission';
 import { setBodies } from '../pickRegistry';
 import { rt } from '../runtime';
@@ -22,8 +23,8 @@ import { useJourney } from '../journey/journeyStore';
 import { useMission } from './mission';
 
 /** Where the model boundary is crossed (z), with a little slack either way so that hovering on it does not flicker. */
-export const BOUNDARY_Z = -170;
-export const BOUNDARY: V3 = [85, 10, BOUNDARY_Z];
+export const BOUNDARY_Z = BOUNDARY_AT_Z;
+export const BOUNDARY: V3 = BOUNDARY_AT;
 const RAIL_Y = ARRAY_CENTRE[1] + 196, RAIL_Z = ARRAY_CENTRE[2], PITCH = 84;
 export const stagePos = (i: number): V3 => [ARRAY_CENTRE[0] + (i - (STAGES.length - 1) / 2) * PITCH, RAIL_Y, RAIL_Z];
 /** A pose from which the whole chain can be read. */
@@ -79,7 +80,7 @@ function Chain() {
 }
 
 /** A ring to fly through, with what it means written on it when the craft is near. */
-function Gate({ at, r, col, text, testid }: { at: V3; r: number; col: string; text: string; testid: string }) {
+function Gate({ at, r, col, text, testid, turn = 0 }: { at: V3; r: number; col: string; text: string; testid: string; /** Turned about the vertical: 0 = flown through along z, π/2 = along x. */ turn?: number }) {
   const g = useRef<Group>(null), show = useRef(false), tag = useRef<HTMLSpanElement | null>(null);
   const c = useMemo(() => new Color(col), [col]);
   useFrame(({ camera, clock }) => {
@@ -88,7 +89,7 @@ function Gate({ at, r, col, text, testid }: { at: V3; r: number; col: string; te
     if (on !== show.current) { show.current = on; if (tag.current) tag.current.style.opacity = on ? '1' : '0'; }
   });
   return (
-    <group position={at}>
+    <group position={at} rotation={[0, turn, 0]}>
       <group ref={g}>
         <mesh><torusGeometry args={[r, 1.5, 8, 96]} /><meshBasicMaterial color={c} transparent opacity={0.75} fog={false} /></mesh>
         {Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * Math.PI * 2; return <mesh key={i} position={[Math.cos(a) * r, Math.sin(a) * r, 0]}><sphereGeometry args={[3, 10, 8]} /><meshBasicMaterial color={c} fog={false} /></mesh>; })}
@@ -101,7 +102,8 @@ function Gate({ at, r, col, text, testid }: { at: V3; r: number; col: string; te
 export function MissionStations() {
   return (
     <>
-      <Gate at={[HOME.pos[0] - 30, HOME.pos[1] + 14, HOME.pos[2] + 120]} r={64} col="#F3A6D8" text="arrival · the way back to the brain" testid="gate-arrival" />
+      <Gate at={ARRIVAL_GATE} r={70} col="#F3A6D8" text="arrival ring · fly back through it to return to the whole brain" testid="gate-arrival" />
+      <Gate at={EXIT_GATE} r={74} col="#9CF6FF" turn={Math.PI / 2} text="uplink · the counts leave the tissue here · fly through: to the decoder and the arm" testid="gate-exit" />
       <Gate at={BOUNDARY} r={150} col="#C9B8FF" text="model boundary · the five-cell circuit ends here · beyond: 24 tuned units at 8 contacts" testid="gate-boundary" />
       <Chain />
     </>

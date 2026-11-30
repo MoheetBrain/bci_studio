@@ -11,11 +11,13 @@ export function MissionNotes() {
   const sigma = detectorNoiseUv(info?.cond.noiseUv ?? 7);
   return (
     <section className="m-notes" data-testid="m-notes" aria-label="Mission 01: what is computed">
-      <h3>Mission 01 — what decides a result</h3>
+      <h3>Mission 01 · First contact — what decides a result</h3>
       <p>A step is done when a model or the scene says so. “The link works” means the <b>reach test</b> gave at least {PASS_HITS} of {REACH_TEST.targets}; then {PILOT_HITS} targets reached with your own intent, through the decoder.</p>
       <table className="j-table">
         <tbody>
-          <tr><th>Three models, not one</th><td>the atlas (measured anatomy; no cells) · the five-cell circuit (leaky integrate-and-fire) · 24 tuned units at 8 contacts (population model, feature-level surrogate). Nothing computed in one feeds another.</td></tr>
+          <tr><th>Four models, not one</th><td>the atlas (measured anatomy; no cells) · a membrane model at the neuron (Hodgkin–Huxley, one point — shown beside a reconstructed neuron, not a model of it) · the five-cell circuit (leaky integrate-and-fire) · 24 tuned units at 8 contacts (population model, feature-level surrogate). Nothing computed in one feeds another.</td></tr>
+          <tr><th>Guidance is not anatomy</th><td>the numbered beacons, the cyan route and the local map are navigation aids of the game. A route is not an axon or a tract. Tissue outside the place you are in is drawn fainter (context fading); nothing is removed from a model.</td></tr>
+          <tr><th>The invisible spike</th><td>at the converter block: one 40 µV spike through an ideal gain and an ideal 12-bit converter over ±1 V. A separate calculation for understanding resolution and saturation — not part of the live decoder task, which bypasses the converter.</td></tr>
           <tr><th>Spike size at a contact</th><td>a = {REF_AMP_UV} µV × {REF_DIST_UM} µm ÷ (d₀ + near − {NEAR0_UM} µm), d₀ = the unit’s own distance in the reference placement. “near” is the rig’s distance, {RIG_LIMITS.nearUm[0]}–{RIG_LIMITS.nearUm[1]} µm; now <b>{info?.rig.nearUm ?? '–'} µm</b> (as found: {BASELINE.rig.nearUm}).</td></tr>
           <tr><th>Is a spike counted?</th><td>with probability Φ((κ·a − θ) ÷ σ): κ = {PEAK_KEPT.toFixed(2)} (what the chain’s filters leave of a spike’s peak), σ = {sigma.toFixed(1)} µV (noise at the detector now), θ = K × σ at the last calibration, K {RIG_LIMITS.threshK[0]}–{RIG_LIMITS.threshK[1]}; now <b>K = {info?.rig.threshK ?? '–'}</b>. Noise alone crosses at Rice’s rate f₀·exp(−θ² ÷ 2σ²).</td></tr>
           <tr><th>Not in the running task</th><td>waveforms, the analogue front end (gain {DEFAULT_MOTOR.gain}, {DEFAULT_MOTOR.hpHz} Hz–{DEFAULT_MOTOR.lpHz / 1000} kHz), the {DEFAULT_MOTOR.bits}-bit converter, the sample-by-sample detector. They are computed in full in the studio’s Experiment scene; here two numbers stand in for them (κ and the noise scaling).</td></tr>

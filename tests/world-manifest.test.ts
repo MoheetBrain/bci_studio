@@ -49,5 +49,9 @@ test('manifest: every entry says what it assumes, what it leaves out, where it c
   assert.ok(MANIFEST.every((m) => m.cls !== 'measured-data'));
   assert.equal(MANIFEST.find((m) => m.id === 'brain-look')!.cls, 'illustrative');
   // the world uses the circuit, the probe and the decoder task; the ten-cell field of the dropped Toy A is not in it
-  assert.deepEqual(manifestFor('W').map((m) => m.id).sort(), ['atlas-surface', 'brain-look', 'cells', 'contact', 'craft', 'h01-exemplar', 'lif', 'pilot', 'workshop']);
+  assert.deepEqual(manifestFor('W').map((m) => m.id).sort(), ['adc-lesson', 'atlas-surface', 'atmosphere', 'brain-look', 'cells', 'contact', 'craft', 'guidance', 'h01-exemplar', 'hh-pulse', 'lif', 'pilot', 'workshop']);
+  // the membrane model shown beside the reconstructed neuron says that it is not a model of that cell, and guidance says it is not anatomy
+  assert.ok(MANIFEST.find((m) => m.id === 'hh-pulse')!.omits.some((o) => /ONE POINT/.test(o) && /not a model of that cell/.test(o)));
+  assert.ok(MANIFEST.find((m) => m.id === 'guidance')!.omits.some((o) => /not an axon, a tract or any anatomical pathway/.test(o)));
+  assert.ok(MANIFEST.find((m) => m.id === 'atmosphere')!.omits.some((o) => /NOT DATA/.test(o)));
 });

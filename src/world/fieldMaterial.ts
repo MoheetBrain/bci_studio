@@ -48,7 +48,8 @@ float noise(vec3 x) {
 const VERT = /* glsl */ `
 attribute float aCell; attribute float aKind; attribute float aAlong; attribute float aTip;
 uniform float uAct[${MAX_CELLS}]; uniform float uFlash[${MAX_CELLS}]; uniform float uDim[${MAX_CELLS}]; uniform vec3 uTint[${MAX_CELLS}];
-uniform float uSel; uniform float uHover; uniform float uBackdrop; uniform float uIso;
+uniform float uSel; uniform float uHover; uniform float uBackdrop; uniform float uIso; uniform float uQuiet[${MAX_CELLS}]; uniform float uQuietAll;
+varying float vQuiet;
 varying vec3 vN; varying vec3 vW; varying vec3 vTint; varying float vAct; varying float vFlash; varying float vDim; varying float vMark; varying float vKind; varying float vAlong; varying float vTip; varying float vGhost;
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.0);
@@ -57,16 +58,17 @@ void main() {
   vMark = abs(aCell - uSel) < 0.5 ? 1.0 : (abs(aCell - uHover) < 0.5 ? 0.45 : 0.0);
   // "isolate": everything but one cell is thinned to a ghost (a display choice; nothing is removed from any model)
   vGhost = (uIso > -5.0 && abs(aCell - uIso) > 0.5) ? 1.0 : 0.0;
-  if (uBackdrop > 0.5) { vAct = 0.0; vFlash = 0.0; vDim = 0.0; vTint = vec3(0.30, 0.20, 0.36); }
+  if (uBackdrop > 0.5) { vAct = 0.0; vFlash = 0.0; vDim = 0.0; vTint = vec3(0.30, 0.20, 0.36); vQuiet = uQuietAll; }
   else {
     int i = int(aCell + 0.5);
-    vAct = uAct[i]; vFlash = uFlash[i]; vDim = uDim[i]; vTint = uTint[i];
+    vAct = uAct[i]; vFlash = uFlash[i]; vDim = uDim[i]; vTint = uTint[i]; vQuiet = uQuiet[i];
   }
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 
 const FRAG = /* glsl */ `
 uniform float uFogDensity; uniform float uFadeNear; uniform float uFadeFar; uniform float uBackdrop; uniform float uContext;
+varying float vQuiet;
 varying vec3 vN; varying vec3 vW; varying vec3 vTint; varying float vAct; varying float vFlash; varying float vDim; varying float vMark; varying float vKind; varying float vAlong; varying float vTip; varying float vGhost;
 ${SKY_GLSL}
 ${NOISE}
@@ -126,8 +128,16 @@ void main() {
   }
   col += vec3(0.72, 0.95, 1.0) * (fres * 1.5 + 0.05) * vMark;
   col = 1.0 - exp(-col * 1.18);
+  // "quiet": what does not belong to the place the craft is in steps back — greyer, darker, deeper in the haze.
+  // A display choice for legibility (context fading); nothing is removed from any model and nothing is hidden.
+  if (vQuiet > 0.001) {
+    float g = dot(col, vec3(0.30, 0.50, 0.20));
+    col = mix(col, vec3(g) * vec3(0.80, 0.78, 1.0), vQuiet * 0.72) * (1.0 - 0.5 * vQuiet);
+    col += vec3(0.72, 0.95, 1.0) * (fres * 0.9) * vMark * vQuiet;
+  }
   // haze: the model's own cells stay clearer than the backdrop at the same distance
   float fog = clamp(1.0 - exp(-uFogDensity * (0.5 + 1.25 * uBackdrop * (1.0 - 0.6 * uContext)) * dist), 0.0, 1.0);
+  fog = mix(fog, max(fog, 0.62), vQuiet * 0.8);
   col = mix(col, sky(-V), fog);
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
@@ -140,6 +150,7 @@ export function makeFieldMaterial(backdrop: boolean): ShaderMaterial {
       uAct: { value: new Float32Array(MAX_CELLS) }, uFlash: { value: new Float32Array(MAX_CELLS) }, uDim: { value: new Float32Array(MAX_CELLS) },
       uTint: { value: Array.from({ length: MAX_CELLS }, () => new Vector3(0.8, 0.5, 0.6)) },
       uSel: { value: -9 }, uHover: { value: -9 }, uBackdrop: { value: backdrop ? 1 : 0 }, uIso: { value: -9 }, uContext: { value: 0 },
+      uQuiet: { value: new Float32Array(MAX_CELLS) }, uQuietAll: { value: 0 },
       uFogDensity: { value: FOG_DENSITY }, uFadeNear: { value: 3 }, uFadeFar: { value: 13 }, ...skyUniforms(),
     },
   });

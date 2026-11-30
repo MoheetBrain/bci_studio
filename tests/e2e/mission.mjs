@@ -1,10 +1,11 @@
-// End-to-end test of MISSION 01 — RESTORE MOVEMENT (#/world), in a real Chrome against the production build.
+// End-to-end test of MISSION 01 — FIRST CONTACT (#/world), in a real Chrome against the production build.
 //
 //   npm run build && node tests/e2e/mission.mjs            (HEADED=1 to watch)
 //
-// One complete session is played: research bay → objective → brain → tissue → flight → the timing experiment → two
-// recording contacts → the model boundary → the rig → the signal chain → calibration → the reach test → the arm,
-// through the decoder → fault drills → reload → start over. It is played the way a player with a game controller
+// One complete session is played: research bay → objective → the brain map → the tissue's overview → the neuron's pulse →
+// one input, then two (the timing experiment) → two recording contacts → the model boundary → the rig → the signal chain
+// and the invisible spike → calibration → the reach test → the uplink gate → the arm, through the decoder → fault drills →
+// reload → direct travel → start over. It is played the way a player with a game controller
 // plays it — sticks, the centre mark, A, B, the d-pad — against a SIMULATED controller (navigator.getGamepads is
 // replaced; see the note in the report). Where the screen states a result, the same result is computed HERE, in this
 // Node process, from the model's source — the reach test by replaying the session's whole command log.
@@ -19,6 +20,8 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { unitAmpUv, layoutUnits } from '../../src/experiment/model/motor.ts';
 import { defaultSetup } from '../../src/world/model/circuits.ts';
+import { ADC_GAINS, digitise, pulseRun, pulseThreshold, PULSE } from '../../src/world/model/lessons.ts';
+import { DEST, DESTS, EXIT_GATE } from '../../src/world/model/places.ts';
 import { BASELINE, summarise } from '../../src/world/model/mission.ts';
 import { PEAK_KEPT, PilotSession, detectorNoiseUv } from '../../src/world/model/pilot.ts';
 import { makeRun } from '../../src/world/model/workshopRun.ts';
@@ -69,6 +72,7 @@ const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const pose = () => page.evaluate(() => window.__world.controller.pose());
 const cam = () => page.evaluate(() => [...window.__world.controller.camPose().pos]);
 const M = () => page.evaluate(() => { const m = window.__mission.store.getState(); return { started: m.started, done: Object.keys(m.done).filter((k) => m.done[k]), baseline: m.baseline, last: m.last, best: m.best, rig: m.rig, decoderId: m.decoderId, seen: m.seen, saw: m.sawBaseline, pilotHits: m.pilotHits, fault: m.fault, drills: m.drills, outcome: m.outcome, busy: m.busy, told: m.told?.text ?? '', pointed: m.pointed }; });
+const N = () => page.evaluate(() => { const s = window.__nav.store.getState(), r = window.__nav.rt; return { target: s.target, here: s.here, district: s.district, found: Object.keys(s.discovered), menu: s.menu, leg: r.leg?.id ?? null, corners: r.route?.points.length ?? 0, length: r.route?.length ?? 0, onward: r.onward }; });
 const J = () => page.evaluate(() => { const s = window.__journey.store.getState(); return { place: s.place, station: s.station, level: s.level, declared: s.declared, visited: s.visited }; });
 const info = () => page.evaluate(() => window.__task.store.getState().info);
 const labNow = () => page.evaluate(() => { const s = window.__lab.store.getState(), l = s.lab; return { digest: l.result.digest, fired: l.result.firedMs, setup: l.setup, contacts: l.contacts, ampT: { P1: s.rec.P1?.ampsUv.T ?? null, P2: s.rec.P2?.ampsUv.T ?? null }, paused: s.paused }; });
@@ -123,11 +127,12 @@ await step('1 the mission opens in the research bay: who you are, where, what is
   await fresh();
   eq((await J()).place, 'bay', 'the first place');
   const card = await txt('m-start'), words = card.trim().split(/\s+/).length;
-  assert(/virtual neuroprobe/.test(card) && /virtual arm/.test(card) && /does not work/i.test(card), 'the card says who you are, what is in front of you and what is wrong');
+  assert(/virtual neuroprobe/.test(card) && /virtual arm/.test(card) && /misses most of its targets/i.test(card), 'the card says who you are, what is in front of you and what is wrong');
+  assert(/How can information inside a biological neural system become useful information inside a computer\?/.test(card), 'and the question the mission asks');
   assert(/nothing here records from a person/i.test(card), 'and that it is a simulation');
-  assert(words < 110, `the opening card has ${words} words`);
+  assert(words < 125, `the opening card has ${words} words`);
   eq(await has('world-chooser'), false, 'no chooser'); eq(await has('cta'), false, 'not the free exploration’s entrance');
-  assert(/Research Bay/i.test(await txt('m-where')), 'the place is named');
+  assert(/Research headquarters/i.test(await txt('m-where')), 'the place is named');
   // flying works before anything is pressed on the card
   await page.evaluate(() => document.querySelector('[data-world-view]').focus());
   const p0 = await pose();
@@ -168,7 +173,7 @@ await step('3 A on the controller begins: the baseline is replayed on the arm fr
   await press('b'); await wait(400);
   const m = await M();
   assert(m.saw && m.done.includes('see'), 'the replay was shown: step 1 is done');
-  assert(/^3 of 8\./.test(m.told) && /smaller than the threshold/.test(m.told), `the assistant reads the result: “${m.told.slice(0, 80)}…”`);
+  assert(/^3 of 8\./.test(m.told) && /information is being lost/.test(m.told) && !/threshold/.test(m.told), `the assistant says what is seen, without terms that have not been met yet: “${m.told.slice(0, 80)}…”`);
   return `endpoint ${best.toFixed(3)} from the recorded path`;
 });
 
@@ -197,33 +202,91 @@ await step('5 aim → select → use: the centre mark on the brain, A selects it
   await page.waitForSelector(`${T('brain-stage')}[data-ready="1"]`, { timeout: 30000 }); await wait(900);
   const t = await txt('m-brain');
   assert(/left precentral gyrus/.test(t) && /does not draw the border of primary motor cortex/.test(t), 'the way in is named, with the atlas’s limit');
+  // the brain is the map: regions are named on it, one of them is the entrance, and the others say they are anatomy only
+  assert(await has('brain-label-left_precentral_gyrus') && await has('brain-label-left_postcentral_gyrus') && await has('brain-label-left_superior_temporal_gyrus'), 'atlas regions are named on the surface');
+  assert(/Motor cortex entrance/.test(await txt('brain-label-left_precentral_gyrus')) && /playable/.test(await txt('brain-label-left_precentral_gyrus')), 'the entrance is marked as the playable one');
+  const at = await page.evaluate(() => window.__brain.api.screenOf('left_postcentral_gyrus'));
+  assert(at, 'a visible point of the postcentral gyrus');
+  await wait(1700);   // the controller was just used: once it is at rest, the pointer is what points
+  await page.mouse.move(at.x - 3, at.y); await page.mouse.move(at.x, at.y); await wait(500);
+  eq(await attr('m-region', 'data-region'), 'left_postcentral_gyrus', 'pointing at another region names it');
+  const reg = await txt('m-region');
+  assert(/somatosensory/.test(reg) && /not a functional map of this brain/.test(reg) && /Anatomy only in this build/.test(reg), 'with what the literature says of it, marked as such, and that it cannot be entered');
+  await page.mouse.move(8, 8); await wait(400);
   await shot('05-brain');
 });
 
 // ══ Act II — the tissue ═════════════════════════════════════════════════════════════════════════════════════════
-await step('6 A goes in: the way down says where measured anatomy ends; the craft arrives beside the reconstructed neuron', async () => {
+await step('6 A goes in: the way down says where measured anatomy ends; the craft arrives at an overview with six numbered places ahead and a route to the first', async () => {
   await press('a');
   await page.waitForFunction(() => document.querySelector('[data-testid="veil"]')?.getAttribute('data-veil') !== 'none', null, { timeout: 5000 });
   const veil = await txt('veil');
   assert(/atlas ends at the surface/i.test(veil) && /illustrative/i.test(veil) && /100 µm/.test(veil), 'the veil states the scale and the change from atlas to illustration');
   await inPlace('cortex'); await page.waitForFunction(() => window.__world.rt.frames > 8, null, { timeout: 20000 }); await settle(); await wait(500);
   const m = await M(); assert(m.done.includes('enter'), 'step 2 is done');
-  assert(/Aim at a branch/.test(await txt('m-goal')), 'the next objective is the neuron');
-  await third(); await wait(300);
+  assert(/Make the neuron fire/.test(await txt('m-goal')), 'the next objective is the neuron');
+  assert(/CHAPTER 3 OF 8/.test(await txt('m-act')) && (await txt('m-why')).length > 40, 'with its chapter and why it matters');
+  await third(); await wait(900);
+  const n = await N();
+  eq(n.here, 'cx-arrival', 'the craft is at the arrival overview'); eq(n.district, 'arrival', 'its district');
+  eq(n.target, 'cx-neuron', 'the destination is the neuron'); eq(n.leg, 'cx-neuron', 'and the route leads there');
+  assert(n.corners >= 2 && n.length > 100, `a route of ${n.length.toFixed(0)} µm is drawn`);
+  for (const d of DESTS.filter((x) => x.place === 'cortex')) assert(await has(`beacon-${d.id}`), `beacon ${d.n} (${d.short}) is in the scene`);
+  eq(await attr('beacon-cx-neuron', 'data-target'), '1', 'the neuron’s beacon is marked as the one being headed for');
+  assert(await has('nav-map') && /240 µm|2[0-9]{2} µm/.test(await txt('nav-far')), 'the local map is on screen and the chip says how far');
+  assert(/guidance route/.test(await txt('nav-map')) && /not anatomy/.test(await txt('nav-map')), 'the map says the route is guidance, not anatomy');
+  // the brain map before it: named regions, one entrance
   await shot('06-arrival');
 });
 
-await step('7 a branch belongs to its neuron: the centre mark on a branch of the reconstructed cell lights the whole cell and ticks the step', async () => {
-  const seg = await page.evaluate(() => { const b = window.__world.controller.bodies.find((x) => x.id === 'h01'), s = b.segs, c = b.centre; let best = null; for (let i = 0; i + 6 < s.length; i += 7) { const m = [(s[i] + s[i + 3]) / 2, (s[i + 1] + s[i + 4]) / 2, (s[i + 2] + s[i + 5]) / 2], d = Math.hypot(m[0] - c[0], m[1] - c[1], m[2] - c[2]); if (d > 60 && d < 140 && s[i + 6] > 0.6 && (!best || s[i + 6] > best.r)) best = { m, r: s[i + 6], part: b.partNames[b.parts[i / 7]] }; } return best; });
-  assert(seg, 'a branch of the reconstructed neuron was found to aim at');
-  eq((await M()).done.includes('identify'), false, 'arriving with the mark on a branch did not tick the step: the craft has not been flown yet');
-  await pad({ ly: -0.7 }); await wait(500); await pad({}); await wait(300);
-  await aimCentreAt(seg.m, [seg.m[0] + 10, seg.m[1] + 6, seg.m[2] + 55]); await wait(900);
-  const h = await hov();
-  assert(h && h.id === 'h01' && h.part && h.part !== 'cell body', `the mark is on a branch of the reconstructed neuron (${JSON.stringify(h)})`);
-  assert((await M()).done.includes('identify'), 'step 3 is done');
-  await shot('07-branch');
-  return `aimed at its ${h.part}`;
+await step('7 the neuron: A selects it, A sends a pulse — too weak and the membrane model does not fire; the d-pad raises it and it does, exactly as an independent run says', async () => {
+  const c = await page.evaluate(() => window.__world.controller.bodies.find((x) => x.id === 'h01').centre);
+  await page.evaluate((v) => { const k = window.__world.controller; k.auto = null; k.setPose({ pos: v.pos, yaw: 0, pitch: 0 }); k.snapCamera(); }, DEST['cx-neuron'].view);
+  await wait(700);
+  eq((await N()).here, 'cx-neuron', 'flying to its viewpoint counts as being at the neuron');
+  assert(await has('nav-arrived'), 'and the place is named on arrival');
+  await aimCentreAt(c, [c[0] + 26, c[1] + 8, c[2] + 62]); await wait(350);
+  eq((await hov())?.id, 'h01', 'the centre mark is on the reconstructed neuron');
+  await press('a');
+  eq((await sel())?.id, 'h01', 'A selects it');
+  assert(/Send the pulse/.test(await txt('m-use')) && /weaker/.test(await txt('m-adjust')), 'the strip offers the pulse and its strength');
+  await press('a'); await wait(300);
+  const weak = pulseRun(PULSE.start);
+  eq(await attr('m-pulse', 'data-fired'), '0', 'the first pulse does not fire it'); eq(weak.fired, false, 'nor does it in an independent run');
+  near(await page.evaluate(() => window.__mission.store.getState().pulse.run.peakMv), weak.peakMv, 1e-6, 'the same sub-threshold peak');
+  eq((await M()).done.includes('neuron'), false, 'the step is not ticked by a pulse that did nothing');
+  assert(/No spike/.test((await M()).told), 'the assistant says what happened');
+  let presses = 0;
+  while ((await attr('m-pulse', 'data-fired')) !== '1' && presses < 14) { await press('right'); presses++; await press('a'); await wait(250); }
+  const amp = await page.evaluate(() => window.__mission.store.getState().pulseAmp);
+  eq(amp, pulseThreshold(), 'it fired at the smallest step that fires the model in an independent run');
+  near(await page.evaluate(() => window.__mission.store.getState().pulse.run.peakMv), pulseRun(amp).peakMv, 1e-6, 'with the same peak');
+  assert((await M()).done.includes('neuron'), 'step 3 is done');
+  assert(/not this cell/.test(await txt('m-result')), 'the card says the membrane model is not a model of the reconstructed cell');
+  await shot('07-neuron');
+  await press('b'); await wait(150);
+  return `no spike at ${PULSE.start} µA/cm² (peak ${weak.peakMv.toFixed(1)} mV); fired at ${amp} (peak ${pulseRun(amp).peakMv.toFixed(1)} mV)`;
+});
+
+await step('7b one input alone: A on input B switches it off — T rises about 10 mV, needs 16, and stays silent, as an independent run of the circuit says', async () => {
+  await page.evaluate((v) => { const k = window.__world.controller; k.auto = null; k.setPose({ pos: v.pos, yaw: 0, pitch: 0 }); k.snapCamera(); }, DEST['cx-circuit'].view);
+  await wait(700);
+  eq((await N()).here, 'cx-circuit', 'at the circuit'); eq((await N()).target, 'cx-circuit', 'which is where the route now leads');
+  const b = await cellPos('B');
+  await aimCentreAt(b, [b[0] + 8, b[1] + 8, b[2] + 70]); await wait(350);
+  await press('a'); eq((await sel())?.id, 'B', 'B is selected');
+  assert(/Switch input B off/.test(await txt('m-use')), 'the strip offers to switch it off');
+  await press('a'); await wait(400);
+  const l = await labNow(), here = makeRun({ ...defaultSetup(0), bMs: null });
+  eq(l.setup.bMs, null, 'input B has no pulse in this run'); eq(l.digest, here.digest, 'the run is the one this process computes for A alone'); eq(here.firedMs, null, 'in which T does not fire');
+  assert(/B <b>off<\/b>|B off/.test(await page.locator(T('m-inputs')).innerHTML()), 'the card says B is off');
+  assert((await M()).done.includes('one'), 'step 4a is done');
+  assert(/one input is a nudge/.test((await M()).told) && /A prediction/.test((await M()).told), 'and the assistant says what one input does, and asks for a prediction about two');
+  await shot('07b-one-input');
+  await press('a'); await wait(400);
+  eq((await labNow()).setup.bMs, 22, 'A again switches it back on, at its usual time');
+  await press('b'); await wait(150);
+  return `T peaks ${(here.peakMv + 70).toFixed(1)} mV above rest with one input`;
 });
 
 await step('8 the timing experiment by controller: A selects input B, the d-pad moves its spike, T fires exactly when an independent run of the model says so', async () => {
@@ -245,8 +308,9 @@ await step('8 the timing experiment by controller: A selects input B, the d-pad 
   eq(before.firedMs, null, 'one millisecond later it does not fire');
   eq(await attr('m-t', 'data-fired'), '1', 'the result card follows the model');
   assert((await M()).done.includes('timing'), 'step 4 is done');
-  eq((await J()).level, 'understand', 'the trace opened by itself to show the change against the baseline');
-  assert(await has('trace'), 'the linked trace is on screen');
+  eq((await J()).level, 'observe', 'the mission keeps to one focused trace: the full linked trace stays one level away');
+  assert(await has('m-t-trace'), 'T’s membrane potential against its threshold is on the card');
+  assert(/T fires/.test((await M()).told) && /integration/.test((await M()).told), 'and the assistant names the principle');
   await shot('08-timing');
   return `B ${l0.setup.bMs} → ${l.setup.bMs} ms; T fires at ${l.fired} ms`;
 });
@@ -328,6 +392,15 @@ await step('12 the signal chain: each stage says what goes in and out, and which
   eq((await info()).rig.threshK, 4.5, 'and back');
   const m = await M();
   assert(m.seen.length >= 3 && m.done.includes('chain'), `three stages were inspected (${m.seen.join(', ')})`);
+  // the invisible spike, at the converter: a separate calculation, compared with this process's own
+  await selectDevice('stage:adc');
+  eq(await attr('m-stage', 'data-status'), 'bypassed', 'the converter is bypassed in the running task, and says so');
+  eq(await attr('m-adc', 'data-verdict'), digitise(ADC_GAINS[0]).verdict, 'without gain the spike is invisible'); eq(await attr('m-adc', 'data-levels'), '1', 'every sample has the same code');
+  for (let k = 1; k < ADC_GAINS.length; k++) { await press('right'); await wait(220); eq(await attr('m-adc', 'data-verdict'), digitise(ADC_GAINS[k]).verdict, `at gain ${ADC_GAINS[k]}`); }
+  eq(await attr('m-adc', 'data-verdict'), 'saturated', 'at the largest gain it is cut off at the rail');
+  assert(/not the live task/.test(await txt('m-adc')), 'and the card says it is not part of the live task');
+  await shot('12-invisible-spike');
+  await selectDevice('stage:detector');
   await page.click(T('level') + ' button:nth-child(2)'); await wait(200);
   assert(/^STAND-IN/.test(await txt('m-stage-note')), 'one level deeper, the card says how the stand-in works');
   await page.click(T('level') + ' button:nth-child(1)'); await wait(150);
@@ -335,7 +408,7 @@ await step('12 the signal chain: each stage says what goes in and out, and which
   // Inspect: the rules and the numbers behind the mission are one press away, and say what is not computed
   await page.click(T('btn-model')); await wait(250);
   const notes = await txt('m-notes');
-  assert(/Three models, not one/.test(notes) && /Not in the running task/.test(notes) && /Fitting data are never scoring data/.test(notes) && /Not modelled/.test(notes), 'the notes state the models, the shortcut, the separation of fitting and scoring, and the limits');
+  assert(/Four models, not one/.test(notes) && /Guidance is not anatomy/.test(notes) && /Not in the running task/.test(notes) && /Fitting data are never scoring data/.test(notes) && /Not modelled/.test(notes), 'the notes state the models, the shortcut, the separation of fitting and scoring, and the limits');
   assert(notes.includes('K = 4.5') && notes.includes('75 µm'), 'with the rig’s present values');
   await page.click(T('btn-model')); await wait(150);
 });
@@ -362,17 +435,27 @@ await step('13 calibrate, then test — and the result is the one this process g
 });
 
 // ══ Act VI — back in the bay ════════════════════════════════════════════════════════════════════════════════════
-await step('14 back out the way you came: hold View to the brain, B to the bay; contacts and craft are where they were left', async () => {
-  const l = await labNow();
-  await third(); await pad({}); await wait(100);
-  await pad({ buttons: { [BTN.view]: 1 } }); await wait(950); await pad({});
-  await inPlace('brain'); await wait(900);
-  await press('b');
-  await inPlace('bay'); await wait(900);
+await step('14 the uplink gate: the route leads past the end of the rail, and flying through the ring goes straight to the bay — contacts and set-up are where they were left', async () => {
+  const l = await labNow(), rig = (await info()).rig;
+  await third(); await pad({}); await wait(400);
+  const n = await N();
+  eq(n.target, 'hq-arm', 'the next step is in the bay'); eq(n.leg, 'cx-exit', 'so the route in the tissue leads to the uplink gate'); assert(/uplink gate/.test(n.onward), 'and says so');
+  // the craft in front of the ring, facing through it; the left stick flies it through
+  await page.evaluate((g) => { const c = window.__world.controller; c.auto = null; c.setPose({ pos: [g[0] - 60, g[1], g[2]], yaw: -Math.PI / 2, pitch: 0 }); c.snapCamera(); }, EXIT_GATE);
+  await wait(500);
+  eq((await J()).place, 'cortex', 'being put in front of the ring is not flying through it');
+  await pad({ ly: -1 });
+  await page.waitForFunction(() => document.querySelector('[data-testid="veil"]')?.getAttribute('data-veil') !== 'none', null, { timeout: 8000 });
+  await pad({});
+  assert(/decoder/.test(await txt('veil')) && /engineering, not biology/.test(await txt('veil')), 'the way out says what happens next');
+  await inPlace('bay'); await wait(1200);
   const p = await pose();
   assert(p.pos[0] >= -560 && p.pos[0] <= 560 && p.pos[2] >= -400 && p.pos[2] <= 600, 'the craft is in the bay');
   eq(JSON.stringify((await labNow()).contacts), JSON.stringify(l.contacts), 'the contacts did not move');
-  assert(/Reach 3 targets yourself/.test(await txt('m-goal')), 'the objective is the arm');
+  eq(JSON.stringify((await info()).rig), JSON.stringify(rig), 'the rig is as it was');
+  assert(/reach 3 targets yourself/i.test(await txt('m-goal')), 'the objective is the arm');
+  assert((await N()).found.includes('cx-exit'), 'the gate counts as found');
+  await shot('14-uplink');
 });
 
 await step('15 take the arm: the left stick is the intention, only the decoder moves the arm, the craft holds still — three targets reached', async () => {
@@ -455,9 +538,16 @@ await step('18 reload: the mission, the rig, the contacts and the drill results 
   eq(JSON.stringify(m.done.sort()), JSON.stringify(before.done.sort()), 'the steps'); eq(JSON.stringify(m.rig), JSON.stringify(before.rig), 'the rig');
   eq(m.baseline.digest, before.baseline.digest, 'the baseline'); eq(Object.keys(m.drills).join(), Object.keys(before.drills).join(), 'the drills'); eq(m.fault, 'noise', 'the fault in force');
   eq(await has('m-start'), false, 'no opening card on a later visit');
-  // straight back to the tissue: View on the controller
-  await pad({}); await wait(250); await press('y'); await wait(150); await press('view');
-  await inPlace('cortex'); await page.waitForFunction(() => window.__world.rt.frames > 8, null, { timeout: 20000 }); await wait(1500);
+  // places found stay found, and a found place can be travelled to directly: View opens the list, the brake button takes the craft there
+  await pad({}); await wait(250); await press('y'); await wait(150); await press('view'); await wait(300);
+  assert(await has('nav-menu'), 'View opens the destinations');
+  assert((await N()).found.includes('cx-circuit'), 'the circuit is remembered as found');
+  const want = await page.evaluate(() => window.__nav.dests.findIndex((d) => d.id === 'cx-circuit'));
+  for (let i = 0; i < 14 && (await page.evaluate(() => window.__nav.store.getState().menuIndex)) !== want; i++) await press('down');
+  assert(/The circuit/.test(await txt('nl-card')), 'the d-pad moves through the list');
+  await press('x');
+  await inPlace('cortex'); await page.waitForFunction(() => window.__world.rt.frames > 8, null, { timeout: 20000 }); await settle(); await wait(1500);
+  eq((await N()).here, 'cx-circuit', 'the craft was taken through the brain to the circuit');
   const l = await labNow();
   eq(JSON.stringify(l.contacts), JSON.stringify(lb.contacts), 'the contacts are where they were put'); eq(l.digest, lb.digest, 'the experiment is the one that was left');
 });
@@ -475,11 +565,12 @@ await step('20 almost all of the screen is the world: at 1440 × 900 and at 721 
   const info2 = [];
   for (const [w, h] of [[1440, 900], [721, 1324]]) {
     await page.setViewportSize({ width: w, height: h }); await wait(700);
-    const r = (await rects(['m-objective', 'm-result', 'm-context'])).filter(Boolean);
+    const r = (await rects(['m-objective', 'm-result', 'm-context', 'nav-chip', 'nav-map'])).filter(Boolean);
+    assert(r.some((a) => a.id === 'nav-chip') && r.some((a) => a.id === 'nav-map'), 'the destination and the local map are on screen');
     for (const a of r) assert(a.l >= 0 && a.t >= 0 && a.r <= w + 1 && a.b <= h + 1, `${a.id} is inside the ${w} × ${h} view`);
     for (let i = 0; i < r.length; i++) for (let k = i + 1; k < r.length; k++) assert(!overlap(r[i], r[k]), `${r[i].id} and ${r[k].id} do not overlap at ${w} × ${h}`);
     const area = r.reduce((s, a) => s + (a.r - a.l) * (a.b - a.t), 0) / (w * h);
-    assert(area < 0.22, `the mission’s pieces cover ${(area * 100).toFixed(0)} % of the view at ${w} × ${h}`);
+    assert(area < 0.3, `the mission’s pieces cover ${(area * 100).toFixed(0)} % of the view at ${w} × ${h}`);
     eq(await has('dock'), false, 'no instrument dock at the first level of explanation');
     info2.push(`${w}×${h}: ${(area * 100).toFixed(0)} %`);
     await shot(`20-view-${w}`);

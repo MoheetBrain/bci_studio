@@ -1,8 +1,10 @@
-// One continuous screen recording of Mission 01 (production build), for review:
-// the bay and the opening card → Begin → the baseline replayed on the arm → flying to the brain → in → the
-// reconstructed neuron → the timing experiment (input B moved until T fires) → P1 and P2 → through the model boundary
-// → the array moved at its contact stage → the detector → calibrate → the reach test → out to the bay → the arm taken
-// and three targets reached through the decoder → the result → a fault drill and its test.
+// One continuous screen recording of Mission 01 — First contact (production build), for review:
+// the bay and the opening card → Begin → the baseline replayed on the arm → "Explain this" → the destinations list →
+// along the route to the brain map → the labelled brain and its entrance → the tissue's overview with six beacons →
+// along the route to the neuron: a weak pulse (nothing), a stronger one (a spike) → the circuit: one input alone, then
+// two, then moved in time until the target fires → two contacts beside two cells → through the model boundary to the
+// rail: the stages, the invisible spike at the converter → the array moved, calibration, the reach test → through the
+// uplink gate to the bay → the arm taken and three targets reached through the decoder → the result → the workbench menu.
 //
 //   npm run build && node tests/e2e/mission-walkthrough.mjs
 //
@@ -101,74 +103,85 @@ await page.waitForFunction(() => !!window.__mission.store.getState().baseline &&
 await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 84, maxWidth: 1280, maxHeight: 800, everyNthFrame: 2 });
 await wait(3500);
 
-// Act I — the bay
-await pad({}); await wait(300); await press('rs'); await wait(1400); await press('rs'); await wait(500);        // the controls panel, briefly
+const view = (id) => page.evaluate((k) => window.__nav.dests.find((d) => d.id === k).view, id);
+const at = (id) => page.evaluate((k) => window.__nav.dests.find((d) => d.id === k).at, id);
+/** Fly along the route to a destination's viewpoint with the sticks, then turn to what it looks at. */
+const flyToDest = async (id, maxMs = 14000) => { const v = await view(id); await flyTo(v.pos, 34, maxMs); await flyTo(v.lookAt, 1e9, 2500); await wait(500); };
+/** The centre mark on a cell (a jump in the take), then A. */
+const selectCell = async (id) => { const c = await cellPos(id); await first(); await placeAt(c, [c[0] + 20, c[1] + 14, c[2] + 90]); await wait(700); await press('a'); await wait(900); };
+
+// Chapter 1 — why this matters (the bay)
+await pad({}); await wait(300); await press('rs'); await wait(1600); await press('rs'); await wait(500);        // the controls panel, briefly
 await press('a');                                                                                            // Begin
 await page.waitForFunction(() => window.__mission.feed.mode === 'replay', null, { timeout: 15000 });
 await page.waitForFunction(() => window.__mission.store.getState().sawBaseline, null, { timeout: 40000 });   // the whole baseline replay
-await wait(3500);
-await pad({ ly: 0.6, rx: -0.5 }); await wait(900); await pad({}); await wait(300);                           // fly a little, freely
+await wait(3000);
+await press('up'); await wait(5500); await press('b'); await wait(500);                                      // "Explain this": the idea behind the step
+await press('view'); await wait(1800); for (let i = 0; i < 6; i++) { await press('down'); await wait(450); } await wait(1500); await press('b'); await wait(500);   // the destinations list
+// Chapter 2 — along the route to the brain map, and in
+await third();
 await selectDevice('bay:specimen', 300); await wait(1200);
 await press('a'); await inPlace('brain');
-await page.waitForSelector(`${T('brain-stage')}[data-ready="1"]`, { timeout: 30000 }); await wait(1500);
-await pad({ rx: 0.7 }); await wait(1300); await pad({ rx: -0.7 }); await wait(1300); await pad({}); await wait(600);   // turn the brain
+await page.waitForSelector(`${T('brain-stage')}[data-ready="1"]`, { timeout: 30000 }); await wait(2000);
+await pad({ rx: 0.7 }); await wait(1500); await pad({ rx: -0.7 }); await wait(1500); await pad({ ry: 0.5 }); await wait(700); await pad({ ry: -0.5 }); await wait(700); await pad({}); await wait(1500);   // turn the brain: regions are named
 await press('a'); await inPlace('cortex');
-await page.waitForFunction(() => window.__world.rt.frames > 8 && !window.__world.controller.auto, null, { timeout: 30000 }); await wait(1800);
+await page.waitForFunction(() => window.__world.rt.frames > 8 && !window.__world.controller.auto, null, { timeout: 30000 }); await wait(4500);   // the overview: six beacons, the route
 
-// Act II — the neuron and the timing experiment
+// Chapter 3 — the neuron
 await third();
-await pad({ ly: -0.7 }); await wait(700); await pad({ rx: 0.4, ry: -0.3 }); await wait(700); await pad({}); await wait(500);
-const seg = await page.evaluate(() => { const b = window.__world.controller.bodies.find((x) => x.id === 'h01'), s = b.segs, c = b.centre; let best = null; for (let i = 0; i + 6 < s.length; i += 7) { const m = [(s[i] + s[i + 3]) / 2, (s[i + 1] + s[i + 4]) / 2, (s[i + 2] + s[i + 5]) / 2], d = Math.hypot(m[0] - c[0], m[1] - c[1], m[2] - c[2]); if (d > 60 && d < 140 && s[i + 6] > 0.6 && (!best || s[i + 6] > best.r)) best = { m, r: s[i + 6] }; } return best; });
-await flyTo(seg.m, 70); await wait(300);
-if ((await hov())?.id !== 'h01') { await first(); await placeAt(seg.m, [seg.m[0] + 10, seg.m[1] + 6, seg.m[2] + 55]); }
-await wait(2200);
+await flyToDest('cx-neuron'); await wait(1500);
+{ const c = await page.evaluate(() => window.__world.controller.bodies.find((x) => x.id === 'h01').centre); await first(); await placeAt(c, [c[0] + 26, c[1] + 8, c[2] + 62]); await wait(900); }
+await press('a'); await wait(1200);
+await press('a'); await wait(3500);                                                                          // a weak pulse: nothing
+for (let i = 0; i < 8 && !(await page.evaluate(() => window.__mission.store.getState().apFired)); i++) { await press('right'); await wait(500); await press('a'); await wait(1800); }
+await wait(3500);
+await press('b'); await wait(300);
+// Chapter 4 — the circuit: one input, then two, then their timing
 await third();
-const bPos = await cellPos('B'), tPos = await cellPos('T'), dPos = await cellPos('D');
-await flyTo(bPos, 90); await first(); await placeAt(bPos, [bPos[0] + 8, bPos[1] + 8, bPos[2] + 70]); await wait(600);
-await press('a'); await wait(1500);
-for (let i = 0; i < 6 && !(await page.evaluate(() => window.__lab.store.getState().lab.result.firedMs != null)); i++) { await press('left'); await wait(1300); }
-await wait(4500);                                                                                            // the replay with T firing, and the trace
-// Act III — two contacts
-await press('b'); await wait(400);
-await press('left'); await wait(900);
-await placeAt(tPos, [tPos[0] + 20, tPos[1] + 14, tPos[2] + 90]); await wait(1400); await press('a'); await wait(1200);
-await press('right'); await wait(700);
-await placeAt(dPos, [dPos[0] + 20, dPos[1] + 14, dPos[2] + 90]); await wait(1400); await press('a'); await wait(2200);
-await third(); await wait(400);
+await flyToDest('cx-circuit'); await wait(2500);
+await selectCell('B');
+await press('a'); await wait(5000);                                                                          // B off: A alone
+await press('a'); await wait(4000);                                                                          // B on again: still silent
+for (let i = 0; i < 6 && !(await page.evaluate(() => window.__lab.store.getState().lab.result.firedMs != null)); i++) { await press('left'); await wait(1500); }
+await wait(5000);                                                                                            // T fires
+await press('b'); await wait(300);
+// Chapter 5 — record it: two contacts
+await selectCell('T'); await press('a'); await wait(3500);                                                   // P1 beside T
+await selectCell('A'); await press('a'); await wait(4000);                                                   // P2 beside A
+await press('b'); await wait(300); await third(); await wait(600);
 
-// through the model boundary to the array
-await flyTo([110, 50, -120], 30, 12000);
-await flyTo([140, 150, -420], 60, 12000); await wait(3200);
-await selectDevice('stage:contact', 230); await wait(1200);
+// Chapter 6 — through the model boundary, along the rail
+await flyToDest('cx-recording', 20000); await wait(3500);
+await selectDevice('stage:contact', 230); await wait(2200);
+await third(); await selectDevice('stage:afe', 200); await wait(2200);
+await selectDevice('stage:adc', 200); await wait(3000);                                                      // the invisible spike
+for (let i = 0; i < 6; i++) { await press('right'); await wait(1700); }
+await selectDevice('stage:detector', 200); await wait(2500);
+// Chapter 7 — decode and improve
+await third(); await selectDevice('stage:contact', 230); await wait(900);
 for (let i = 0; i < 5; i++) { await press('left'); await wait(650); }
-await wait(1500);
-await third();
-await selectDevice('stage:afe', 200); await wait(2600);
-await selectDevice('stage:detector', 200); await wait(1500);
-await press('right'); await wait(900); await press('left'); await wait(900);
-await selectDevice('stage:decoder', 200); await wait(900);
+await wait(1800);
+await third(); await selectDevice('stage:decoder', 200); await wait(900);
 await press('a'); await idle(); await wait(3000);                                                            // calibrate
 await selectDevice('stage:arm', 200); await wait(700);
 await press('a');                                                                                            // the reach test
 await page.waitForFunction(() => window.__mission.store.getState().last?.rig.nearUm === 75, null, { timeout: 15000 }); await wait(5000);
-await press('b'); await wait(500);
+await press('b'); await wait(500); await press('b'); await wait(300);
 
-// Act VI — back to the bay
-await third(); await pad({ buttons: { [BTN.view]: 1 } }); await wait(950); await pad({});
-await inPlace('brain'); await wait(1800);
-await press('b'); await inPlace('bay'); await wait(1500);
+// Chapter 8 — through the uplink gate to the bay
+await third();
+await flyToDest('cx-exit', 16000); await wait(1200);
+{ const g = await at('cx-exit'); await flyTo([g[0] + 60, g[1], g[2]], 8, 9000).catch(() => {}); }
+await inPlace('bay'); await wait(2500);
 await selectDevice('bay:arm', 300); await wait(900);
 await press('a');
 await page.waitForFunction(() => window.__world.controller.context === 'pilot', null, { timeout: 8000 }); await wait(1500);
 await drive(async () => (await page.evaluate(() => window.__mission.store.getState().pilotHits)) >= 3);
-await wait(6000);                                                                                            // the result
-await press('a'); await idle(); await wait(2500);                                                            // the first drill: lose three contacts
-await third();
-await selectDevice('bay:board', 330); await wait(700);
-await press('a');
-await page.waitForFunction(() => (window.__mission.store.getState().last?.lost ?? 0) > 0, null, { timeout: 15000 });
-await page.waitForFunction(() => !window.__mission.feed.label, null, { timeout: 60000 }).catch(() => {});
-await wait(5000);
+await wait(8000);                                                                                            // the result, and what was found
+await press('b'); await wait(800);
+await third(); await selectDevice('bay:chip', 220); await wait(900);
+await press('a'); await wait(4500);                                                                          // the workbench menu
+await press('right'); await wait(900); await press('right'); await wait(1500); await press('b'); await wait(1500);
 await cdp.send('Page.stopScreencast'); await wait(200);
 await ctx.close(); await browser.close();
 

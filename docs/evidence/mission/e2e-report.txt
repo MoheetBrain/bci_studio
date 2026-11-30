@@ -1,18 +1,20 @@
-Mission 01 — end-to-end, 2026-11-26T22:56:21.162Z
-Chrome (headless), production build served by vite preview. 22 of 22 steps passed.
+Mission 01 — end-to-end, 2026-11-30T16:02:34.258Z
+Chrome (headless), production build served by vite preview. 23 of 23 steps passed.
 
 PASS  1 the mission opens in the research bay: who you are, where, what is wrong — in under 90 words, with the craft already flyable
-      97 words; craft moved 60
+      110 words; craft moved 72
 PASS  2 the baseline is a computed result: 3 of 8, the same test this process computes for the interface as found
       digest f82eebf2; 0.46 spikes/s per contact
 PASS  3 A on the controller begins: the baseline is replayed on the arm from the test’s own path, and B ends the replay
-      endpoint 0.008 from the recorded path
+      endpoint 0.009 from the recorded path
 PASS  4 the sticks fly the craft in the bay; the camera is somewhere else and follows; the room keeps the craft in
-      moved 86, camera 70 away
+      moved 84, camera 70 away
 PASS  5 aim → select → use: the centre mark on the brain, A selects it, A again goes there
-PASS  6 A goes in: the way down says where measured anatomy ends; the craft arrives beside the reconstructed neuron
-PASS  7 a branch belongs to its neuron: the centre mark on a branch of the reconstructed cell lights the whole cell and ticks the step
-      aimed at its dendrite
+PASS  6 A goes in: the way down says where measured anatomy ends; the craft arrives at an overview with six numbered places ahead and a route to the first
+PASS  7 the neuron: A selects it, A sends a pulse — too weak and the membrane model does not fire; the d-pad raises it and it does, exactly as an independent run says
+      no spike at 4 µA/cm² (peak -61.7 mV); fired at 7 (peak 35.0 mV)
+PASS  7b one input alone: A on input B switches it off — T rises about 10 mV, needs 16, and stays silent, as an independent run of the circuit says
+      T peaks 10.0 mV above rest with one input
 PASS  8 the timing experiment by controller: A selects input B, the d-pad moves its spike, T fires exactly when an independent run of the model says so
       B 22 → 20 ms; T fires at 25.56026803585398 ms
 PASS  9 two contacts by controller: the d-pad takes one in hand, A puts it down; flying away changes no recording
@@ -23,26 +25,26 @@ PASS  11 the rig: the d-pad on the contact stage moves the array; the card’s s
 PASS  12 the signal chain: each stage says what goes in and out, and which stages the running task does not compute
 PASS  13 calibrate, then test — and the result is the one this process gets by replaying the session’s command log
       8 of 8 in 1.56 s per reach; baseline 3 of 8; digest ab32631b
-PASS  14 back out the way you came: hold View to the brain, B to the bay; contacts and craft are where they were left
+PASS  14 the uplink gate: the route leads past the end of the rail, and flying through the ring goes straight to the bay — contacts and set-up are where they were left
 PASS  15 take the arm: the left stick is the intention, only the decoder moves the arm, the craft holds still — three targets reached
-      3 targets; 76 bins checked
+      3 targets; 62 bins checked
 PASS  16 the controls do not interfere: with the arm given back the stick flies the craft and the arm rests
 PASS  17 fault drill “noise × 2.5”: it fails, the cause is read from the numbers, calibration alone is not enough at 75 µm — closer and calibrated, control is back
       0 of 8 → 8 of 8 in 3 tests
 PASS  18 reload: the mission, the rig, the contacts and the drill results are there; the baseline is measured again and is the same test
 PASS  19 start over: every step, every result, the rig and the experiment are as found — and the baseline is 3 of 8 again
 PASS  20 almost all of the screen is the world: at 1440 × 900 and at 721 × 1324 the pieces of the interface stay small, inside the view and off each other
-      1440×900: 10 %, 721×1324: 13 %
+      1440×900: 16 %, 721×1324: 22 %
 PASS  21 frame times, measured: 6 s of stick flight in the tissue and 6 s in the bay
-      tissue median 16.6 ms (95th 17.5); bay median 16.7 ms (95th 17.4)
+      tissue median 16.7 ms (95th 17.4); bay median 16.7 ms (95th 17.3)
 PASS  22 the free exploration is still there at #/world/free, with its own saved record and every instrument panel
 
 Notes
-  Session command log at the link test: rig:150|4.5, calibrate:1, rig:135|4.5, rig:120|4.5, rig:105|4.5, rig:90|4.5, rig:75|4.5, rig:75|5, rig:75|4.5, calibrate:2 (178 live bins).
+  Session command log at the link test: rig:150|4.5, calibrate:1, rig:135|4.5, rig:120|4.5, rig:105|4.5, rig:90|4.5, rig:75|4.5, rig:75|5, rig:75|4.5, calibrate:2 (255 live bins).
   Step 17 moves the array with the same command the contact stage gives, without flying back into the tissue (the stage itself is exercised in step 11).
   Frame times (headless Chrome, software-timed, 1440 × 900 at DPR 1 — NOT the owner’s pane, which is 721 × 1324 at DPR 2):
-    tissue: 361 frames, median 16.6 ms, 95th 17.5 ms, worst 18.1 ms; main-thread work median 0.9 ms; aim query median 0.2 ms
-    bay: 361 frames, median 16.7 ms, 95th 17.4 ms, worst 17.8 ms; main-thread work median 1.1 ms; aim query median 0 ms
+    tissue: 360 frames, median 16.7 ms, 95th 17.4 ms, worst 18 ms; main-thread work median 1 ms; aim query median 0.2 ms
+    bay: 362 frames, median 16.7 ms, 95th 17.3 ms, worst 17.7 ms; main-thread work median 1.2 ms; aim query median 0 ms
   The controller in this suite is simulated: navigator.getGamepads is replaced by a value the test sets. No physical controller was connected by this suite.
   Not established by this suite: enjoyment, learning, the feel of a real controller, biological validity.
 

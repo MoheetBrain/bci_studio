@@ -45,6 +45,10 @@ export const rt = {
   flash: new Float32Array(MAX_CELLS),
   /** Per cell, 1 = switched off by the player. */
   dim: new Float32Array(MAX_CELLS),
+  /** Per cell, 0…1: stepped back because it does not belong to the place the craft is in (presentation only). */
+  quiet: new Float32Array(MAX_CELLS),
+  /** The same for all context scenery. */
+  quietAll: 0,
   /** Per link, 1 = connected. */
   linkOn: new Float32Array(MAX_LINKS).fill(1),
   /** Per recording site, 0…1: the contact has just counted a threshold crossing. */
